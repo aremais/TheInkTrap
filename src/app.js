@@ -1,4 +1,6 @@
 import express from "express";
+import { attachStaff, createAuthRouter, requireStaff } from "./auth.js";
+import { createCatalogRouter } from "./catalog.js";
 import { appStatus } from "./db.js";
 import { renderHome } from "./views/home.js";
 
@@ -10,6 +12,10 @@ export function createApp(db) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+  app.use(attachStaff(db));
+  app.use(createAuthRouter(db));
 
   app.get("/health", (_req, res) => {
     const status = appStatus(db);
@@ -23,14 +29,17 @@ export function createApp(db) {
       });
   });
 
-  app.get("/", (_req, res) => {
+  app.get("/", (req, res) => {
     const status = appStatus(db);
     res
       .status(status.ok ? 200 : 503)
       .set("Cache-Control", "no-store")
       .type("html")
-      .send(renderHome(status));
+      .send(renderHome({ status, staff: req.staff }));
   });
+
+  app.use("/api", requireStaff);
+  app.use("/api/books", createCatalogRouter(db));
 
   return app;
 }

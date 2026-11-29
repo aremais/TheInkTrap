@@ -6,13 +6,44 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-export function renderHome(status) {
+function roleLabel(role) {
+  if (role === "manager") return "Manager";
+  if (role === "cashier") return "Cashier";
+  return String(role ?? "");
+}
+
+function signInForm(error, username) {
+  const alert = error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : "";
+  return `<form class="sign-in" method="post" action="/sign-in">
+            ${alert}
+            <label>
+              Username
+              <input name="username" autocomplete="username" spellcheck="false" required maxlength="80" value="${escapeHtml(username)}" />
+            </label>
+            <label>
+              Password
+              <input name="password" type="password" autocomplete="current-password" required maxlength="200" />
+            </label>
+            <button type="submit">Sign in</button>
+          </form>`;
+}
+
+function signOutForm() {
+  return `<form class="sign-out" method="post" action="/sign-out">
+            <button type="submit">Sign out</button>
+          </form>`;
+}
+
+export function renderHome({ status, staff = null, error = "", username = "" }) {
   const connected = status.ok;
-  const stamp = connected ? "Running" : "Check database";
-  const heading = connected ? "The staff app is up." : "The database did not answer.";
-  const detail = connected
-    ? "Database connected. Sign-in, the catalog, and sales build on this."
-    : "Database unavailable. The app process is up, and the database file did not respond.";
+  const stamp = !connected ? "Check database" : staff ? roleLabel(staff.role) : "Sign in";
+  const heading = !connected ? "The database did not answer." : staff ? staff.name : "Sign in.";
+  const detail = !connected
+    ? "Database unavailable. The app process is up, and the database file did not respond."
+    : staff
+      ? `Signed in as ${staff.username}.`
+      : "Database connected. Sign in to open the catalog and sales.";
+  const panel = !connected ? "" : staff ? signOutForm() : signInForm(error, username);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -102,7 +133,7 @@ export function renderHome(status) {
 
       .glass {
         position: relative;
-        min-height: 336px;
+        min-height: 520px;
         overflow: hidden;
         background:
           linear-gradient(115deg, rgba(255, 255, 255, 0.14), transparent 28%),
@@ -156,6 +187,8 @@ export function renderHome(status) {
         color: var(--ink);
         padding: 22px 22px 18px;
         box-shadow: 0 22px 40px rgba(0, 0, 0, 0.38);
+        max-height: calc(100% - 28px);
+        overflow: auto;
       }
 
       .note::before {
@@ -195,6 +228,60 @@ export function renderHome(status) {
         line-height: 1.5;
       }
 
+      .sign-in, .sign-out {
+        margin-top: 16px;
+        display: grid;
+        gap: 10px;
+      }
+
+      .sign-in label {
+        display: grid;
+        gap: 4px;
+        font-family: "Segoe UI", Candara, sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .sign-in input {
+        font: 1rem Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        letter-spacing: 0;
+        text-transform: none;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--ink);
+        background: #fffaf2;
+        color: var(--ink);
+      }
+
+      .sign-in button, .sign-out button {
+        font-family: "Segoe UI", Candara, sans-serif;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        background: var(--stamp);
+        color: var(--paper);
+        border: 2px solid var(--stamp);
+        padding: 10px 12px;
+        cursor: pointer;
+      }
+
+      .sign-in input:focus-visible,
+      .sign-in button:focus-visible,
+      .sign-out button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      .form-error {
+        margin: 0;
+        color: var(--stamp);
+        font-family: "Segoe UI", Candara, sans-serif;
+        font-size: 0.95rem;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+
       .sill {
         height: 26px;
         background: linear-gradient(180deg, #8a6242, #4a301d 55%, #2c1b11);
@@ -212,7 +299,7 @@ export function renderHome(status) {
 
       @media (max-width: 640px) {
         body { padding: 10px 10px 12px; }
-        .glass { min-height: 328px; }
+        .glass { min-height: 500px; }
         .note {
           top: 14px;
           width: min(430px, 92%);
@@ -246,6 +333,7 @@ export function renderHome(status) {
             <p class="stamp">${escapeHtml(stamp)}</p>
             <h2>${escapeHtml(heading)}</h2>
             <p class="detail">${escapeHtml(detail)}</p>
+            ${panel}
           </article>
         </div>
         <div class="sill" aria-hidden="true"></div>

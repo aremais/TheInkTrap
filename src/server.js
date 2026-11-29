@@ -1,8 +1,10 @@
+import { ensureDemoStaff } from "./auth.js";
 import { createApp } from "./app.js";
 import { migrate, openDatabase } from "./db.js";
 
 const db = openDatabase();
 migrate(db);
+ensureDemoStaff(db);
 
 const app = createApp(db);
 const port = Number(process.env.PORT || 3000);

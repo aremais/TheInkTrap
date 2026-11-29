@@ -22,7 +22,14 @@ npm start
 
 Open http://127.0.0.1:3000
 
-`GET /health` returns `{"ok":true,"database":"connected","app":"the-ink-trap"}` when migrations have run.
+The home page is the staff sign-in screen. A session is required for the catalog and every later screen. `GET /health` stays open so the deploy check can reach it, and returns `{"ok":true,"database":"connected","app":"the-ink-trap"}` when migrations have run.
+
+Startup creates two staff accounts when those usernames are missing. Passwords are stored as scrypt hashes.
+
+| Username | Password | Role |
+| --- | --- | --- |
+| manager | inktrap-manager | Manager |
+| cashier | inktrap-cashier | Cashier |
 
 `PORT`, `HOST`, and `DB_PATH` override the defaults (`3000`, `127.0.0.1`, and `data/bookstore.sqlite`).
 
