@@ -84,7 +84,7 @@ export function requireStaff(req, res, next) {
   if (path.startsWith("/api")) {
     return res.status(401).json({ error: "Please sign in." });
   }
-  return res.redirect(303, "/");
+  return res.redirect(303, "/staff");
 }
 
 export function createAuthRouter(db) {
@@ -141,13 +141,13 @@ export function createAuthRouter(db) {
     db.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')").run();
     destroySession(db, readCookie(req, COOKIE));
     writeSessionCookie(res, req, createSession(db, staff.id));
-    return res.redirect(303, "/");
+    return res.redirect(303, "/staff");
   });
 
   router.post("/sign-out", (req, res) => {
     destroySession(db, readCookie(req, COOKIE));
     clearSessionCookie(res, req);
-    return res.redirect(303, "/");
+    return res.redirect(303, "/staff");
   });
 
   return router;

@@ -6,12 +6,6 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function roleLabel(role) {
-  if (role === "manager") return "Manager";
-  if (role === "cashier") return "Cashier";
-  return String(role ?? "");
-}
-
 function signInForm(error, username) {
   const alert = error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : "";
   return `<form class="sign-in" method="post" action="/sign-in">
@@ -34,16 +28,41 @@ function signOutForm() {
           </form>`;
 }
 
+function frame(title, body, { live = false } = {}) {
+  const kind = live ? "frame live" : "frame later";
+  return `<section class="${kind}">
+            <h2>${escapeHtml(title)}</h2>
+            ${body}
+          </section>`;
+}
+
+function laterFrames() {
+  const screens = [
+    ["Catalog", "Title, author, SKU, edition, condition, notes, price."],
+    ["Search", "Title, author, or SKU. Stock on each hit."],
+    ["Import", "CSV template, then validate and save. Manager only."],
+    ["Sale", "Lines, tax, and total."],
+    ["Payment", "Cash with change due, or card."],
+    ["Stock", "A completed sale reduces the count."],
+  ];
+  return screens
+    .map(([title, note]) => frame(title, `<p>${escapeHtml(note)}</p><p class="mark">Screen not drawn</p>`))
+    .join("");
+}
+
 export function renderHome({ status, staff = null, error = "", username = "" }) {
   const connected = status.ok;
-  const stamp = !connected ? "Check database" : staff ? roleLabel(staff.role) : "Sign in";
-  const heading = !connected ? "The database did not answer." : staff ? staff.name : "Sign in.";
-  const detail = !connected
+  const session = !connected
     ? "Database unavailable. The app process is up, and the database file did not respond."
     : staff
-      ? `Signed in as ${staff.username}.`
+      ? `${escapeHtml(staff.name)}. Signed in as ${escapeHtml(staff.username)}.`
       : "Database connected. Sign in to open the catalog and sales.";
-  const panel = !connected ? "" : staff ? signOutForm() : signInForm(error, username);
+
+  const signFrame = !connected
+    ? frame("Database", `<p>${escapeHtml(session)}</p>`, { live: true })
+    : staff
+      ? frame("Signed in", `<p>${session}</p>${signOutForm()}`, { live: true })
+      : frame("Sign in.", `<p>${escapeHtml(session)}</p>${signInForm(error, username)}`, { live: true });
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -54,291 +73,142 @@ export function renderHome({ status, staff = null, error = "", username = "" }) 
     <meta name="robots" content="noindex" />
     <style>
       :root {
-        --ink: #1c130e;
-        --paper: #f6f0e4;
-        --stamp: #8d2d2a;
+        --line: #222;
+        --muted: #555;
+        --paper: #fff;
+        --board: #ececec;
       }
 
       * { box-sizing: border-box; }
 
-      html, body { margin: 0; min-height: 100%; }
-
       body {
-        font-family: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
-        color: var(--paper);
-        background:
-          radial-gradient(ellipse at 50% -10%, #5c4030 0%, transparent 46%),
-          linear-gradient(180deg, #2b1c14 0%, #120d0a 100%);
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        padding: 20px 16px 16px;
-      }
-
-      .shop { width: min(860px, 100%); }
-
-      .awning {
-        height: 42px;
-        background: repeating-linear-gradient(90deg, #742833 0 34px, #f3e7d2 34px 48px);
-        border: 3px solid #140e0b;
-        border-bottom: none;
-        border-radius: 10px 10px 0 0;
-        box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18);
-      }
-
-      .sign {
-        background:
-          linear-gradient(180deg, rgba(255, 236, 205, 0.08), transparent 28%),
-          linear-gradient(180deg, #4d3424, #2a1b12);
-        text-align: center;
-        padding: 18px 16px 16px;
-        border: 3px solid #140e0b;
-        border-top: none;
-      }
-
-      .eyebrow, .tagline, .site-foot, .stamp, .spine span, .detail {
+        margin: 0;
+        background: var(--board);
+        color: var(--line);
         font-family: "Segoe UI", Candara, sans-serif;
+        font-size: 16px;
+        line-height: 1.4;
       }
 
-      .eyebrow {
-        margin: 0 0 8px;
-        letter-spacing: 0.28em;
-        text-transform: uppercase;
-        font-size: 0.72rem;
-        color: #e7c27a;
+      .board {
+        width: min(980px, 100%);
+        margin: 0 auto;
+        padding: 16px;
       }
+
+      .bar, .frame {
+        background: var(--paper);
+        border: 2px solid var(--line);
+      }
+
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: baseline;
+        padding: 12px 14px;
+      }
+
+      h1, h2, p { margin: 0; }
 
       h1 {
-        margin: 0;
-        font-size: clamp(3.1rem, 8vw, 5.5rem);
-        font-weight: 500;
-        letter-spacing: -0.035em;
-        line-height: 0.88;
-        color: #f8f1e4;
+        font-size: 1.35rem;
+        font-weight: 650;
       }
 
-      .tagline {
-        margin: 14px 0 0;
-        font-size: 0.95rem;
-        letter-spacing: 0.04em;
-        color: #e6d3b8;
-      }
-
-      .window {
-        background: #1a120e;
-        padding: 16px 16px 0;
-        border: 3px solid #140e0b;
-        border-top: none;
-      }
-
-      .glass {
-        position: relative;
-        min-height: 520px;
-        overflow: hidden;
-        background:
-          linear-gradient(115deg, rgba(255, 255, 255, 0.14), transparent 28%),
-          linear-gradient(180deg, #31445d 0%, #1b2838 70%, #15202d 100%);
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-      }
-
-      .spines {
-        list-style: none;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        gap: 7px;
-        width: 100%;
-        margin: 0;
-        padding: 0 18px;
-      }
-
-      .spine {
-        width: var(--w, 34px);
-        height: var(--h);
-        background: var(--c);
-        color: #f7f1e6;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 2px 2px 0 0;
-        box-shadow:
-          inset -5px 0 0 rgba(0, 0, 0, 0.22),
-          inset 4px 0 0 rgba(255, 255, 255, 0.14);
-      }
-
-      .spine span {
-        writing-mode: vertical-rl;
-        transform: rotate(180deg);
-        font-size: 0.68rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        white-space: nowrap;
-      }
+      h1 a, .note a { color: inherit; }
 
       .note {
-        position: absolute;
-        top: 18px;
-        left: 50%;
-        transform: translateX(-50%) rotate(-1.4deg);
-        width: min(430px, 88%);
-        background: var(--paper);
-        color: var(--ink);
-        padding: 22px 22px 18px;
-        box-shadow: 0 22px 40px rgba(0, 0, 0, 0.38);
-        max-height: calc(100% - 28px);
-        overflow: auto;
+        color: var(--muted);
+        font-size: 0.92rem;
       }
 
-      .note::before {
-        content: "";
-        position: absolute;
-        top: -14px;
-        left: 50%;
-        width: 86px;
-        height: 24px;
-        transform: translateX(-50%) rotate(2deg);
-        background: rgba(226, 205, 140, 0.78);
+      .map {
+        display: grid;
+        grid-template-columns: minmax(260px, 340px) 1fr;
+        gap: 12px;
+        margin-top: 12px;
       }
 
-      .stamp {
+      .live h2 { font-size: 1.25rem; }
+
+      .stack {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .frame { padding: 12px 14px 14px; }
+
+      .later {
+        border-style: dashed;
+        color: var(--muted);
+      }
+
+      h2 { font-size: 1rem; font-weight: 650; }
+
+      .frame p { margin-top: 8px; }
+
+      .mark {
         display: inline-block;
-        margin: 0 0 14px;
-        border: 2px solid var(--stamp);
-        color: var(--stamp);
-        letter-spacing: 0.16em;
+        margin-top: 10px;
+        border: 1px dashed var(--muted);
+        padding: 2px 6px;
+        font-size: 0.78rem;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
-        font-size: 0.72rem;
-        font-weight: 700;
-        padding: 6px 8px;
-      }
-
-      h2 {
-        margin: 0 0 10px;
-        font-size: clamp(1.7rem, 3vw, 2.15rem);
-        font-weight: 500;
-        letter-spacing: -0.03em;
-        line-height: 1.05;
-      }
-
-      .detail {
-        margin: 0;
-        font-size: 1.02rem;
-        line-height: 1.5;
       }
 
       .sign-in, .sign-out {
-        margin-top: 16px;
         display: grid;
         gap: 10px;
+        margin-top: 14px;
       }
 
-      .sign-in label {
+      label {
         display: grid;
         gap: 4px;
-        font-family: "Segoe UI", Candara, sans-serif;
         font-size: 0.78rem;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
       }
 
-      .sign-in input {
-        font: 1rem Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
-        letter-spacing: 0;
-        text-transform: none;
-        width: 100%;
+      input, button {
+        font: inherit;
+        color: var(--line);
+        background: var(--paper);
+        border: 2px solid var(--line);
         padding: 8px 10px;
-        border: 1px solid var(--ink);
-        background: #fffaf2;
-        color: var(--ink);
+        width: 100%;
       }
 
-      .sign-in button, .sign-out button {
-        font-family: "Segoe UI", Candara, sans-serif;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        background: var(--stamp);
-        color: var(--paper);
-        border: 2px solid var(--stamp);
-        padding: 10px 12px;
-        cursor: pointer;
-      }
+      button { cursor: pointer; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 650; }
 
-      .sign-in input:focus-visible,
-      .sign-in button:focus-visible,
-      .sign-out button:focus-visible {
-        outline: 2px solid var(--ink);
+      input:focus-visible, button:focus-visible {
+        outline: 2px solid var(--line);
         outline-offset: 2px;
       }
 
-      .form-error {
-        margin: 0;
-        color: var(--stamp);
-        font-family: "Segoe UI", Candara, sans-serif;
-        font-size: 0.95rem;
-        letter-spacing: 0;
-        text-transform: none;
-      }
+      .form-error { color: var(--line); font-weight: 650; }
 
-      .sill {
-        height: 26px;
-        background: linear-gradient(180deg, #8a6242, #4a301d 55%, #2c1b11);
-        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
-      }
-
-      .site-foot {
-        margin: 16px 0 0;
-        text-align: center;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        font-size: 0.74rem;
-        color: #e4d2b8;
-      }
-
-      @media (max-width: 640px) {
-        body { padding: 10px 10px 12px; }
-        .glass { min-height: 500px; }
-        .note {
-          top: 14px;
-          width: min(430px, 92%);
-          padding: 18px 16px 16px;
-        }
-        .spine span { font-size: 0.58rem; letter-spacing: 0.06em; }
+      @media (max-width: 720px) {
+        .map, .stack { grid-template-columns: 1fr; }
+        .bar { flex-direction: column; }
       }
     </style>
   </head>
   <body>
-    <main class="shop">
-      <div class="awning" aria-hidden="true"></div>
-      <header class="sign">
-        <p class="eyebrow">Book store management</p>
-        <h1>The Ink Trap</h1>
-        <p class="tagline">Staff tools for the shop floor</p>
+    <main class="board">
+      <header class="bar">
+        <h1><a href="/">The Ink Trap</a></h1>
+        <p class="note"><a href="/">Shop</a> · Staff system wireframe. Visual design is not decided.</p>
       </header>
-      <section class="window" aria-label="Shop window">
-        <div class="glass">
-          <ul class="spines" aria-hidden="true">
-            <li class="spine" style="--h: 96px; --c: #6e2430"><span>Night</span></li>
-            <li class="spine" style="--h: 118px; --w: 42px; --c: #1d4a3a"><span>Cedar</span></li>
-            <li class="spine" style="--h: 108px; --c: #1c3154"><span>Ink</span></li>
-            <li class="spine" style="--h: 128px; --w: 46px; --c: #8a4b22"><span>Notes</span></li>
-            <li class="spine" style="--h: 102px; --c: #4c3156"><span>Margins</span></li>
-            <li class="spine" style="--h: 116px; --w: 38px; --c: #24382e"><span>Copper</span></li>
-            <li class="spine" style="--h: 92px; --c: #7a3144"><span>Reprint</span></li>
-            <li class="spine" style="--h: 110px; --c: #16324a"><span>Quiet</span></li>
-          </ul>
-          <article class="note">
-            <p class="stamp">${escapeHtml(stamp)}</p>
-            <h2>${escapeHtml(heading)}</h2>
-            <p class="detail">${escapeHtml(detail)}</p>
-            ${panel}
-          </article>
+      <div class="map">
+        ${signFrame}
+        <div class="stack">
+          ${laterFrames()}
         </div>
-        <div class="sill" aria-hidden="true"></div>
-      </section>
-      <p class="site-foot">theinktrap.net</p>
+      </div>
     </main>
   </body>
 </html>

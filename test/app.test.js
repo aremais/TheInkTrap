@@ -22,7 +22,7 @@ test("migrations apply once and record the scaffold", () => {
     const applied = db.prepare("SELECT id FROM schema_migrations ORDER BY id").all();
     assert.deepEqual(
       applied.map((row) => row.id),
-      ["001_app.sql", "002_schema.sql", "003_sample_books.sql", "004_sessions.sql"],
+      ["001_app.sql", "002_schema.sql", "003_sample_books.sql", "004_sessions.sql", "005_prices.sql"],
     );
     const meta = db.prepare("SELECT value FROM app_meta WHERE key = 'app'").get();
     assert.equal(meta.value, "the-ink-trap");
@@ -41,7 +41,13 @@ test("home page and health check report a connected database", async () => {
     assert.equal(home.status, 200);
     const html = await home.text();
     assert.match(html, /The Ink Trap/);
-    assert.match(html, /Database connected/);
+    assert.match(html, /Pride and Prejudice/);
+
+    const staff = await fetch(`http://127.0.0.1:${port}/staff`);
+    assert.equal(staff.status, 200);
+    const staffHtml = await staff.text();
+    assert.match(staffHtml, /Database connected/);
+    assert.match(staffHtml, /Sign in/);
 
     const health = await fetch(`http://127.0.0.1:${port}/health`);
     assert.equal(health.status, 200);

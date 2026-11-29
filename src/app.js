@@ -2,6 +2,7 @@ import express from "express";
 import { attachStaff, createAuthRouter, requireStaff } from "./auth.js";
 import { createCatalogRouter } from "./catalog.js";
 import { appStatus } from "./db.js";
+import { createShopRouter } from "./shop.js";
 import { renderHome } from "./views/home.js";
 
 export function createApp(db) {
@@ -29,7 +30,7 @@ export function createApp(db) {
       });
   });
 
-  app.get("/", (req, res) => {
+  app.get("/staff", (req, res) => {
     const status = appStatus(db);
     res
       .status(status.ok ? 200 : 503)
@@ -37,6 +38,8 @@ export function createApp(db) {
       .type("html")
       .send(renderHome({ status, staff: req.staff }));
   });
+
+  app.use(createShopRouter(db));
 
   app.use("/api", requireStaff);
   app.use("/api/books", createCatalogRouter(db));

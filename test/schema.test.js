@@ -52,7 +52,7 @@ test("sample catalog has 50 titles and unique SKUs", () => {
     assert.equal(outOfStock.n, 3);
     const sample = db.prepare("SELECT title, price_cents FROM books WHERE sku = 'IT-1001'").get();
     assert.equal(sample.title, "Pride and Prejudice");
-    assert.equal(sample.price_cents, 1250);
+    assert.equal(sample.price_cents, 1000);
   } finally {
     db.close();
   }

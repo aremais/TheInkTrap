@@ -57,7 +57,7 @@ test("sign-in starts a session and sign-out ends it", async () => {
     assert.equal(locked.status, 401);
     assert.deepEqual(await locked.json(), { error: "Please sign in." });
 
-    const home = await fetch(`${url}/`);
+    const home = await fetch(`${url}/staff`);
     assert.equal(home.status, 200);
     const signedOut = await home.text();
     assert.match(signedOut, /Sign in/);
@@ -67,7 +67,7 @@ test("sign-in starts a session and sign-out ends it", async () => {
     const manager = DEMO_STAFF[0];
     const signedIn = await signIn(url, manager.username.toUpperCase(), manager.password);
     assert.equal(signedIn.status, 303);
-    assert.equal(signedIn.headers.get("location"), "/");
+    assert.equal(signedIn.headers.get("location"), "/staff");
     const setCookie = signedIn.headers.getSetCookie()[0];
     const attributes = setCookie.split(";").slice(1).map((part) => part.trim());
     assert.match(setCookie, /^inktrap_sid=/);
@@ -76,7 +76,7 @@ test("sign-in starts a session and sign-out ends it", async () => {
     assert.equal(attributes.includes("Secure"), false);
     const cookie = cookieHeader(signedIn);
 
-    const desk = await fetch(`${url}/`, { headers: { cookie } });
+    const desk = await fetch(`${url}/staff`, { headers: { cookie } });
     const deskHtml = await desk.text();
     assert.match(deskHtml, /Shop Manager/);
     assert.match(deskHtml, /Signed in as manager/);
@@ -102,7 +102,7 @@ test("sign-in starts a session and sign-out ends it", async () => {
     const cashier = DEMO_STAFF[1];
     const cashierIn = await signIn(url, ` ${cashier.username} `, cashier.password);
     assert.equal(cashierIn.status, 303);
-    const cashierDesk = await fetch(`${url}/`, { headers: { cookie: cookieHeader(cashierIn) } });
+    const cashierDesk = await fetch(`${url}/staff`, { headers: { cookie: cookieHeader(cashierIn) } });
     assert.match(await cashierDesk.text(), /Front Counter/);
   } finally {
     server.close();
