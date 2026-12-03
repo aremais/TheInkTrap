@@ -209,3 +209,165 @@ test("completed sales keep the payment math, and referenced rows cannot be delet
     db.close();
   }
 });
+
+test("a supplier kind is publisher, manufacturer, or supplier, and a purchase order blocks deletion", () => {
+  const db = database();
+  try {
+    const insert = db.prepare(
+      "INSERT INTO suppliers (kind, name, contact_name, email) VALUES (?, ?, ?, ?)",
+    );
+    const publisher = Number(insert.run("publisher", "Penguin Classics", "Ada Holt", "orders@penguin.example").lastInsertRowid);
+    insert.run("manufacturer", "North River Bindery", "Jules Kemp", "");
+    constraint(() => insert.run("vendor", "Loose Books", "", ""));
+    constraint(() => insert.run("publisher", "   ", "", ""));
+
+    const order = db.prepare("INSERT INTO purchase_orders (supplier_id) VALUES (?)").run(publisher);
+    assert.equal(Number(order.lastInsertRowid) > 0, true);
+    constraint(() => db.prepare("DELETE FROM suppliers WHERE id = ?").run(publisher));
+    assert.equal(db.prepare("SELECT name FROM suppliers WHERE id = ?").get(publisher).name, "Penguin Classics");
+
+    const free = Number(insert.run("supplier", "Quiet Shelf Co", "", "").lastInsertRowid);
+    db.prepare("DELETE FROM suppliers WHERE id = ?").run(free);
+    assert.equal(db.prepare("SELECT id FROM suppliers WHERE id = ?").get(free), undefined);
+    constraint(() => db.prepare("INSERT INTO purchase_orders (supplier_id) VALUES (?)").run(free));
+  } finally {
+    db.close();
+  }
+});
+
+test("a purchase order line needs a real order and book, and the same title once", () => {
+  const db = database();
+  try {
+    const supplier = Number(
+      db.prepare("INSERT INTO suppliers (kind, name) VALUES ('publisher', 'Penguin Classics')").run().lastInsertRowid,
+    );
+    const orderId = Number(db.prepare("INSERT INTO purchase_orders (supplier_id) VALUES (?)").run(supplier).lastInsertRowid);
+    const book = db.prepare("SELECT id FROM books WHERE sku = 'IT-1050'").get();
+    const insert = db.prepare(
+      "INSERT INTO purchase_order_items (purchase_order_id, book_id, quantity) VALUES (?, ?, ?)",
+    );
+    insert.run(orderId, book.id, 2);
+    const lineId = db.prepare("SELECT id FROM purchase_order_items WHERE purchase_order_id = ?").get(orderId).id;
+    assert.equal(db.prepare("SELECT received_quantity FROM purchase_order_items WHERE id = ?").get(lineId).received_quantity, 0);
+    constraint(() => db.prepare("UPDATE purchase_order_items SET received_quantity = -1 WHERE id = ?").run(lineId));
+    constraint(() => insert.run(orderId, book.id, 1));
+    constraint(() => insert.run(orderId, book.id, 0));
+    constraint(() => insert.run(9999, book.id, 1));
+    constraint(() => insert.run(orderId, 9999, 1));
+    constraint(() => db.prepare("UPDATE purchase_orders SET status = 'Shipped' WHERE id = ?").run(orderId));
+  } finally {
+    db.close();
+  }
+});
+
+test("a customer receipt belongs to one completed sale and keeps its own lines", () => {
+  const db = database();
+  try {
+    const staffId = addStaff(db, "cashier", "receipt-clerk");
+    const saleId = addSale(db, staffId, {
+      status: "completed",
+      payment_method: "cash",
+      subtotal_cents: 1000,
+      tax_cents: 60,
+      total_cents: 1060,
+      tendered_cents: 2000,
+      change_due_cents: 940,
+      completed_at: "2026-12-02 18:00:00",
+    });
+    const saved = db
+      .prepare(
+        `INSERT INTO receipts (
+          sale_id, store_name, store_lines, staff_name,
+          subtotal_cents, tax_cents, total_cents, payment_method,
+          tendered_cents, change_due_cents, completed_at
+        ) VALUES (?, 'The Ink Trap', '14 Binder Lane', 'Front Counter', 1000, 60, 1060, 'cash', 2000, 940, '2026-12-02 18:00:00')`,
+      )
+      .run(saleId);
+    const receiptId = Number(saved.lastInsertRowid);
+    db.prepare(
+      `INSERT INTO receipt_lines (receipt_id, sku, title, quantity, unit_price_cents, line_total_cents)
+       VALUES (?, 'IT-1001', 'Pride and Prejudice', 1, 1000, 1000)`,
+    ).run(receiptId);
+    constraint(() =>
+      db
+        .prepare(
+          `INSERT INTO receipts (
+            sale_id, store_name, store_lines, staff_name,
+            subtotal_cents, tax_cents, total_cents, payment_method,
+            tendered_cents, change_due_cents, completed_at
+          ) VALUES (?, 'The Ink Trap', '14 Binder Lane', 'Front Counter', 1000, 60, 1060, 'cash', 2000, 940, '2026-12-02 18:00:00')`,
+        )
+        .run(saleId),
+    );
+    constraint(() =>
+      db
+        .prepare(
+          `INSERT INTO receipt_lines (receipt_id, sku, title, quantity, unit_price_cents, line_total_cents)
+           VALUES (?, 'IT-1001', 'Pride and Prejudice', 1, 1000, 500)`,
+        )
+        .run(receiptId),
+    );
+    const cardSaleId = addSale(db, staffId, {
+      status: "completed",
+      payment_method: "card",
+      subtotal_cents: 1000,
+      tax_cents: 60,
+      total_cents: 1060,
+      completed_at: "2026-12-02 18:05:00",
+    });
+    constraint(() =>
+      db
+        .prepare(
+          `INSERT INTO receipts (
+            sale_id, store_name, store_lines, staff_name,
+            subtotal_cents, tax_cents, total_cents, payment_method, card_last4, completed_at
+          ) VALUES (?, 'The Ink Trap', '14 Binder Lane', 'Front Counter', 1000, 60, 1060, 'card', NULL, '2026-12-02 18:05:00')`,
+        )
+        .run(cardSaleId),
+    );
+    constraint(() => db.prepare("DELETE FROM sales WHERE id = ?").run(saleId));
+    assert.equal(db.prepare("SELECT title FROM receipt_lines WHERE receipt_id = ?").get(receiptId).title, "Pride and Prejudice");
+  } finally {
+    db.close();
+  }
+});
+
+test("a hold reserves one book, and picking it up names a sale", () => {
+  const db = database();
+  try {
+    const book = db.prepare("SELECT id FROM books WHERE sku = 'IT-1001'").get();
+    const staffId = addStaff(db, "cashier", "hold-clerk");
+    const saleId = addSale(db, staffId);
+    const holdId = Number(
+      db
+        .prepare(
+          "INSERT INTO holds (book_id, customer_name, email, pickup) VALUES (?, 'Ada Reader', 'ada@example.com', 'Today')",
+        )
+        .run(book.id).lastInsertRowid,
+    );
+    constraint(() =>
+      db
+        .prepare(
+          "INSERT INTO holds (book_id, customer_name, email, pickup) VALUES (?, 'Ada Reader', 'ada@example.com', 'Friday')",
+        )
+        .run(book.id),
+    );
+    constraint(() => db.prepare("UPDATE holds SET status = 'Picked Up' WHERE id = ?").run(holdId));
+    constraint(() => db.prepare("DELETE FROM books WHERE id = ?").run(book.id));
+    db.prepare("UPDATE holds SET status = 'Ready', ready_at = datetime('now') WHERE id = ?").run(holdId);
+    db.prepare(
+      "UPDATE holds SET status = 'Picked Up', sale_id = ?, picked_up_at = datetime('now') WHERE id = ?",
+    ).run(saleId, holdId);
+    constraint(() => db.prepare("DELETE FROM sales WHERE id = ?").run(saleId));
+    constraint(() =>
+      db
+        .prepare(
+          `INSERT INTO hold_emails (hold_id, kind, to_email, subject, body, status)
+           VALUES (?, 'Order Confirmed', 'ada@example.com', 'Order confirmed', 'Held.', 'sent')`,
+        )
+        .run(holdId),
+    );
+  } finally {
+    db.close();
+  }
+});

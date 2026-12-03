@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "charge:test": "node scripts/sandbox-charge.js"
+    "charge:test": "node scripts/sandbox-charge.js",
+    "mail:test": "node scripts/sandbox-mail.js"
   },
   "dependencies": {
     "express": "^5.1.0"

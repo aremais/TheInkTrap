@@ -22,7 +22,19 @@ test("migrations apply once and record the scaffold", () => {
     const applied = db.prepare("SELECT id FROM schema_migrations ORDER BY id").all();
     assert.deepEqual(
       applied.map((row) => row.id),
-      ["001_app.sql", "002_schema.sql", "003_sample_books.sql", "004_sessions.sql", "005_prices.sql"],
+      [
+        "001_app.sql",
+        "002_schema.sql",
+        "003_sample_books.sql",
+        "004_sessions.sql",
+        "005_prices.sql",
+        "006_card_receipt.sql",
+        "007_suppliers.sql",
+        "008_purchase_order_lines.sql",
+        "009_receiving.sql",
+        "010_receipts.sql",
+        "011_holds.sql",
+      ],
     );
     const meta = db.prepare("SELECT value FROM app_meta WHERE key = 'app'").get();
     assert.equal(meta.value, "the-ink-trap");

@@ -87,6 +87,13 @@ export function requireStaff(req, res, next) {
   return res.redirect(303, "/staff");
 }
 
+export function requireManager(req, res, next) {
+  if (req.staff?.role === "manager") return next();
+  return res.status(403).set("Cache-Control", "no-store").json({
+    error: "Only a manager can import the logbook.",
+  });
+}
+
 export function createAuthRouter(db) {
   const router = express.Router();
 

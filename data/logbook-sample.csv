@@ -1,0 +1,23 @@
+sku,title,author,edition,condition_grade,condition_notes,price,stock
+IT-3101,Persuasion,Jane Austen,Penguin Classics,Very Good,,9.00,1
+IT-3102,Emma,Jane Austen,Oxford World's Classics,Good,,8.00,2
+IT-3103,Sense and Sensibility,Jane Austen,Penguin Classics,Fine,,10.00,1
+IT-3104,Oliver Twist,Charles Dickens,Penguin Classics,Good,"Name on the flyleaf, light pencil.",7.00,1
+IT-3105,Bleak House,Charles Dickens,Penguin Classics,Fair,,6.00,1
+IT-3106,Middlemarch,George Eliot,Penguin Classics,Very Good,,12.00,1
+IT-3107,Silas Marner,George Eliot,Dover,Good,,5.00,2
+IT-3108,The Mill on the Floss,George Eliot,Oxford World's Classics,Good,,9.00,1
+IT-3109,Tess of the d'Urbervilles,Thomas Hardy,Penguin Classics,Very Good,,10.00,1
+IT-3110,Far from the Madding Crowd,Thomas Hardy,Oxford World's Classics,Good,,8.00,1
+IT-3111,The Return of the Native,Thomas Hardy,Penguin Classics,Fair,,6.00,1
+IT-3112,North and South,Elizabeth Gaskell,Penguin Classics,Very Good,,11.00,1
+IT-3113,Cranford,Elizabeth Gaskell,Oxford World's Classics,Good,,8.00,1
+IT-3114,Villette,Charlotte Brontë,Penguin Classics,Good,,9.00,1
+IT-3115,The Tenant of Wildfell Hall,Anne Brontë,Oxford World's Classics,Very Good,,10.00,1
+IT-3116,Agnes Grey,Anne Brontë,Penguin Classics,Good,,7.00,1
+IT-3117,The Portrait of a Lady,Henry James,Penguin Classics,Fine,,13.00,1
+IT-3118,The Turn of the Screw,Henry James,Dover,Very Good,,4.00,3
+IT-3119,Washington Square,Henry James,Oxford World's Classics,Good,,8.00,1
+IT-3120,The Age of Innocence,Edith Wharton,Penguin Classics,Very Good,,11.00,1
+IT-3121,,Edith Wharton,Penguin Classics,Good,,11.00,1
+IT-1001,Pride and Prejudice,Jane Austen,Penguin Classics,Fine,,10.00,1

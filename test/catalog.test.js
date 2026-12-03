@@ -164,7 +164,7 @@ test("catalog rejects an incomplete book and blocks delete when a sale reference
     const blocked = await send(url, cookie, `/api/books/${sold.id}`, { method: "DELETE" });
     assert.equal(blocked.status, 409);
     assert.deepEqual(await blocked.json(), {
-      error: "This book cannot be deleted because it is connected to a sale.",
+      error: "This book cannot be deleted because it is on a sale, a purchase order, or a hold.",
     });
 
     const absent = await send(url, cookie, "/api/books/999999");

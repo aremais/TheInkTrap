@@ -105,7 +105,7 @@ function shell({ heading, main }) {
         margin: 22px 0 8px;
       }
 
-      input, button {
+      input, button, select {
         font: inherit;
         color: var(--ink);
         background: var(--card);
@@ -116,10 +116,32 @@ function shell({ heading, main }) {
       input { flex: 1; min-width: 0; }
       button { background: var(--flash); cursor: pointer; font-weight: 650; }
 
-      input:focus-visible, button:focus-visible, a:focus-visible {
+      input:focus-visible, button:focus-visible, select:focus-visible, a:focus-visible {
         outline: 2px solid var(--ink);
         outline-offset: 2px;
       }
+
+      .hold {
+        display: grid;
+        gap: 10px;
+        margin-top: 22px;
+        max-width: 24rem;
+      }
+
+      .hold h2 {
+        margin: 0;
+        font-size: 1.6rem;
+      }
+
+      label.field {
+        display: grid;
+        gap: 4px;
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .form-error { font-weight: 700; }
 
       .grid {
         display: grid;
@@ -244,10 +266,36 @@ export function renderCatalog(books, q = "", notice = "") {
   });
 }
 
-export function renderBook(book) {
+const PICKUP_CHOICES = ["Today", "Tomorrow", "This week"];
+
+function holdForm(book, values = {}) {
+  if (book.stock_count <= 0) return "";
+  const pickup = PICKUP_CHOICES.includes(values.pickup) ? values.pickup : "Today";
+  const options = PICKUP_CHOICES.map(
+    (choice) =>
+      `<option value="${escapeHtml(choice)}"${choice === pickup ? " selected" : ""}>${escapeHtml(choice)}</option>`,
+  ).join("");
+  return `<form class="hold" method="post" action="/holds">
+        <h2>Hold this copy</h2>
+        <input type="hidden" name="sku" value="${escapeHtml(book.sku)}" />
+        <label class="field">Name
+          <input name="name" required maxlength="80" value="${escapeHtml(values.name || "")}" />
+        </label>
+        <label class="field">Email
+          <input name="email" type="email" required maxlength="120" value="${escapeHtml(values.email || "")}" />
+        </label>
+        <label class="field">Pickup
+          <select name="pickup">${options}</select>
+        </label>
+        <button type="submit">Reserve this copy</button>
+      </form>`;
+}
+
+export function renderBook(book, { error = "", values = {} } = {}) {
   const notes = book.condition_notes
     ? `<p>${escapeHtml(book.condition_notes)}</p>`
     : "";
+  const alert = error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : "";
   return shell({
     heading: book.title,
     main: `<article class="copy">
@@ -259,6 +307,24 @@ export function renderBook(book) {
         ${notes}
         <p class="price">${escapeHtml(money(book.price_cents))}</p>
         <p class="stock">${escapeHtml(stockLabel(book.stock_count))}</p>
+        ${alert}
+        ${holdForm(book, values)}
+      </article>`,
+  });
+}
+
+export function renderHoldConfirmation({ name, email, pickup, book, mailed }) {
+  const mailLine = mailed
+    ? `A confirmation was sent to ${email}.`
+    : "The confirmation email could not be sent. This copy is still held.";
+  return shell({
+    heading: "Hold confirmed",
+    main: `<article class="copy">
+        <a class="back" href="/books/${encodeURIComponent(book.sku)}">Back to the book</a>
+        <p class="kicker">Order confirmed</p>
+        <h1>Held for ${escapeHtml(name)}</h1>
+        <p>${escapeHtml(book.title)} is reserved for pickup ${escapeHtml(String(pickup).toLowerCase())}.</p>
+        <p>${escapeHtml(mailLine)}</p>
       </article>`,
   });
 }

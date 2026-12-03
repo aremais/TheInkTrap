@@ -1,9 +1,9 @@
 import express from "express";
 
-const GRADES = ["Fine", "Very Good", "Good", "Fair", "Poor"];
+export const GRADES = ["Fine", "Very Good", "Good", "Fair", "Poor"];
 
 // Convert dollars to whole cents without floating-point errors.
-function toCents(value) {
+export function toCents(value) {
   const price = String(value ?? "").trim();
   if (!/^\d+(\.\d{1,2})?$/.test(price)) {
     return null;
@@ -199,7 +199,7 @@ export function createCatalogRouter(db) {
     } catch (error) {
       if (error.code === "ERR_SQLITE_ERROR" && error.message.includes("FOREIGN KEY")) {
         return res.status(409).json({
-          error: "This book cannot be deleted because it is connected to a sale.",
+          error: "This book cannot be deleted because it is on a sale, a purchase order, or a hold.",
         });
       }
       throw error;
