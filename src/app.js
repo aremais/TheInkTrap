@@ -1,4 +1,6 @@
 import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { attachStaff, createAuthRouter, requireManager, requireStaff } from "./auth.js";
 import { createCatalogRouter } from "./catalog.js";
 import { appStatus } from "./db.js";
@@ -25,6 +27,7 @@ export function createApp(db) {
   app.set("trust proxy", 1);
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
+  app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "../public")));
   app.use(attachStaff(db));
   app.use(createAuthRouter(db));
 

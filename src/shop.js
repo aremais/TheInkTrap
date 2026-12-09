@@ -2,7 +2,15 @@ import express from "express";
 import { appStatus } from "./db.js";
 import { searchBooks } from "./search.js";
 import { placeHold } from "./holds.js";
-import { renderBook, renderCatalog, renderHoldConfirmation, renderShopHome, renderUnavailable } from "./views/shop.js";
+import {
+  renderBook,
+  renderCatalog,
+  renderHoldConfirmation,
+  renderMissing,
+  renderPress,
+  renderShopHome,
+  renderUnavailable,
+} from "./views/shop.js";
 
 const FEATURED = ["IT-1001", "IT-1009", "IT-1007", "IT-1018", "IT-1020", "IT-1034"];
 
@@ -16,7 +24,15 @@ export function createShopRouter(db) {
     }
     const books = selectBooks(db);
     const featured = FEATURED.map((sku) => books.find((book) => book.sku === sku)).filter(Boolean);
-    res.set("Cache-Control", "no-store").type("html").send(renderShopHome(featured, books.length));
+    res.set("Cache-Control", "no-store").type("html").send(renderShopHome(featured, books));
+  });
+
+  router.get("/press", (req, res) => {
+    const status = appStatus(db);
+    if (!status.ok) {
+      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
+    }
+    res.set("Cache-Control", "no-store").type("html").send(renderPress());
   });
 
   router.get("/books", (req, res) => {
@@ -25,8 +41,12 @@ export function createShopRouter(db) {
       return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
     }
     const q = String(req.query.q ?? "").trim().slice(0, 80);
-    const books = q ? searchBooks(db, q) : selectBooks(db);
-    res.set("Cache-Control", "no-store").type("html").send(renderCatalog(books, q));
+    const grade = String(req.query.grade ?? "").trim();
+    const sort = String(req.query.sort ?? "").trim();
+    let books = q ? searchBooks(db, q) : selectBooks(db);
+    if (grade) books = books.filter((book) => book.condition_grade === grade);
+    books = sortBooks(books, sort);
+    res.set("Cache-Control", "no-store").type("html").send(renderCatalog(books, q, "", { grade, sort }));
   });
 
   router.get("/books/:sku", (req, res) => {
@@ -36,13 +56,10 @@ export function createShopRouter(db) {
     }
     const book = findBook(db, req.params.sku);
     if (!book) {
-      return res
-        .status(404)
-        .set("Cache-Control", "no-store")
-        .type("html")
-        .send(renderCatalog([], "", "That copy is not on the shelf."));
+      return res.status(404).set("Cache-Control", "no-store").type("html").send(renderMissing());
     }
-    res.set("Cache-Control", "no-store").type("html").send(renderBook(book));
+    const related = relatedBooks(selectBooks(db), book);
+    res.set("Cache-Control", "no-store").type("html").send(renderBook(book, { related }));
   });
 
   router.post("/holds", (req, res) => {
@@ -85,6 +102,22 @@ function selectBooks(db) {
     `,
     )
     .all();
+}
+
+function sortBooks(books, sort) {
+  const list = [...books];
+  if (sort === "price-asc") list.sort((a, b) => a.price_cents - b.price_cents || a.title.localeCompare(b.title));
+  if (sort === "price-desc") list.sort((a, b) => b.price_cents - a.price_cents || a.title.localeCompare(b.title));
+  if (sort === "title") list.sort((a, b) => a.title.localeCompare(b.title));
+  return list;
+}
+
+function relatedBooks(books, book) {
+  const sameAuthor = books.filter((item) => item.sku !== book.sku && item.author === book.author);
+  const others = books.filter(
+    (item) => item.sku !== book.sku && item.author !== book.author && item.stock_count > 0,
+  );
+  return [...sameAuthor, ...others].slice(0, 4);
 }
 
 function findBook(db, sku) {
