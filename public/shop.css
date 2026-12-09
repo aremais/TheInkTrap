@@ -335,6 +335,10 @@ h2 {
   transform: translate(4px, 3px);
 }
 
+.site-header .wordmark-text {
+  font-size: 2.05rem;
+}
+
 .desk-nav {
   display: flex;
   justify-content: center;
@@ -1879,6 +1883,10 @@ h2 {
 
   .wordmark-text {
     font-size: 1rem;
+  }
+
+  .site-header .wordmark-text {
+    font-size: 1.6rem;
   }
 
   .footer-giant {

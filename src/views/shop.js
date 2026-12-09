@@ -363,7 +363,7 @@ export function renderShopHome(featured, books) {
                 )
                 .join("")}
             </div>
-            <p class="sticker">Open<br />late<br />ink wet</p>
+            <p class="sticker">Used<br />books<br />here</p>
           </div>
         </section>
       </div>
