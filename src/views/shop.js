@@ -1,3 +1,4 @@
+import { taxOn } from "../sales.js";
 import { STORE } from "../store.js";
 
 const TONES = [
@@ -179,7 +180,7 @@ function footer() {
       <div class="wrap footer-grid">
         <div>
           ${wordmark()}
-          <p class="footer-note">A used-book shop. The same shelf the desk sells from. Hold a copy, and it waits at the counter.</p>
+          <p class="footer-note">A used-book shop. The same shelf the desk sells from. Buy a copy here, or hold one for the counter.</p>
         </div>
         <div>
           <p class="kicker">The door</p>
@@ -253,7 +254,7 @@ function card(book) {
         <p class="author">${escapeHtml(book.author)}</p>
         <div class="card-row">
           <span class="price">${escapeHtml(money(book.price_cents))}</span>
-          <a class="btn btn-small btn-yellow" href="${href}">${book.stock_count > 0 ? "Hold it" : "See it"}</a>
+          <a class="btn btn-small btn-yellow" href="${href}">See it</a>
         </div>
       </div>
     </article>`;
@@ -304,7 +305,7 @@ export function renderShopHome(featured, books) {
               ${lead.condition_notes ? `<p class="blurb">${escapeHtml(lead.condition_notes)}</p>` : ""}
               <div class="card-row lead-row">
                 <span class="price price-lg">${escapeHtml(money(lead.price_cents))}</span>
-                <a class="btn btn-yellow" href="${bookHref(lead)}">Hold it</a>
+                <a class="btn btn-yellow" href="${bookHref(lead)}">See it</a>
               </div>
             </div>
           </div>
@@ -459,6 +460,27 @@ export function renderCatalog(books, q = "", notice = "", filters = {}) {
   });
 }
 
+function buyForm(book, values = {}) {
+  if (book.stock_count <= 0) return "";
+  const total = book.price_cents + taxOn(book.price_cents);
+  return `<form class="offer" method="post" action="/orders">
+      <h2>Buy this copy</h2>
+      <p class="offer-total">${escapeHtml(money(total))} with tax</p>
+      <input type="hidden" name="sku" value="${escapeHtml(book.sku)}" />
+      <label class="field">Name
+        <input name="name" required maxlength="80" value="${escapeHtml(values.name || "")}" />
+      </label>
+      <label class="field">Email
+        <input name="email" type="email" required maxlength="120" value="${escapeHtml(values.email || "")}" />
+      </label>
+      <label class="field">Card
+        <input name="card_number" inputmode="numeric" autocomplete="off" required maxlength="24" />
+      </label>
+      <button class="btn btn-yellow" type="submit">Buy this copy</button>
+      <p class="fine">The sandbox Visa test card is 4242 4242 4242 4242. The number is not stored.</p>
+    </form>`;
+}
+
 function holdForm(book, values = {}) {
   if (book.stock_count <= 0) return "";
   const pickup = PICKUP_CHOICES.includes(values.pickup) ? values.pickup : "Today";
@@ -482,7 +504,7 @@ function holdForm(book, values = {}) {
     </form>`;
 }
 
-export function renderBook(book, { error = "", values = {}, related = [] } = {}) {
+export function renderBook(book, { error = "", values = {}, related = [], action = "hold" } = {}) {
   const notes = book.condition_notes ? `<blockquote class="pull">${escapeHtml(book.condition_notes)}</blockquote>` : "";
   const alert = error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : "";
   const neighbors = related.length
@@ -518,11 +540,31 @@ export function renderBook(book, { error = "", values = {}, related = [] } = {})
           </dl>
           <p class="book-price">${escapeHtml(money(book.price_cents))}</p>
           ${alert}
-          ${holdForm(book, values)}
-          <p class="fine">Used copy from the shop shelf. A hold takes it off the count until the desk opens it at pickup.</p>
+          ${buyForm(book, action === "buy" ? values : {})}
+          ${holdForm(book, action === "hold" ? values : {})}
+          <p class="fine">Used copy from the shop shelf. Buying it charges the card and takes it off the count. A hold keeps it until pickup, and the desk takes payment then.</p>
         </div>
       </article>
       ${neighbors}`,
+  });
+}
+
+export function renderPurchaseConfirmation({ name, email, book, total_cents, card_last4, mailed }) {
+  const mailLine = mailed
+    ? `A receipt was sent to ${email}.`
+    : "The receipt email could not be sent. This sale still stands.";
+  return shell({
+    heading: "Sale confirmed",
+    main: `<div class="receipt-wrap">
+        <p class="kicker">Paid</p>
+        <article class="receipt">
+          <h1>Sold to ${escapeHtml(name)}</h1>
+          <p class="blurb-lg">${escapeHtml(book.title)} is paid for.</p>
+          <p>Charged ${escapeHtml(money(total_cents))} to the card ending ${escapeHtml(card_last4)}.</p>
+          <p>${escapeHtml(mailLine)}</p>
+          <a class="btn btn-ink" href="/books">Back to the shelf</a>
+        </article>
+      </div>`,
   });
 }
 
@@ -555,7 +597,7 @@ export function renderPress() {
           <div class="press-copy">
             <p>In metal type, an ink trap is a notch cut into a tight corner. Ink wants to pool there and round the letter off. The notch gives the extra ink somewhere to sit, so the corner prints sharp.</p>
             <p>We stole that for a shop. The books are the ink. The week is full of tight corners. This room is the notch.</p>
-            <p>The copies on the shelf are used. The covers on this site were set in the shop. The counter will hold a copy under your name. Payment happens at the desk.</p>
+            <p>The copies on the shelf are used. The covers on this site were set in the shop. Buy a copy here, or hold one for the counter.</p>
             <a class="btn btn-yellow" href="/books">Go get caught</a>
           </div>
           <figure class="trap-diagram">

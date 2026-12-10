@@ -1142,8 +1142,9 @@ h2 {
 
 .book-stage {
   display: grid;
-  place-items: center;
-  padding: 3rem 1.5rem;
+  align-content: start;
+  justify-items: center;
+  padding: 2rem 1.5rem;
   background:
     radial-gradient(circle at 28% 36%, rgba(255, 47, 134, 0.42), transparent 36%),
     radial-gradient(circle at 72% 64%, rgba(20, 241, 224, 0.28), transparent 34%),
@@ -1894,7 +1895,8 @@ h2 {
   }
 }
 
-.hold {
+.hold,
+.offer {
   display: grid;
   gap: 0.85rem;
   margin-top: 1.2rem;
@@ -1902,9 +1904,17 @@ h2 {
   border-top: 2px solid rgba(18, 10, 28, 0.16);
 }
 
-.hold h2 {
+.hold h2,
+.offer h2 {
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   max-width: 16ch;
+}
+
+.offer-total {
+  margin: 0;
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.04em;
 }
 
 .hold select {

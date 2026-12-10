@@ -2,12 +2,14 @@ import express from "express";
 import { appStatus } from "./db.js";
 import { searchBooks } from "./search.js";
 import { placeHold } from "./holds.js";
+import { placePurchase } from "./orders.js";
 import {
   renderBook,
   renderCatalog,
   renderHoldConfirmation,
   renderMissing,
   renderPress,
+  renderPurchaseConfirmation,
   renderShopHome,
   renderUnavailable,
 } from "./views/shop.js";
@@ -60,6 +62,34 @@ export function createShopRouter(db) {
     }
     const related = relatedBooks(selectBooks(db), book);
     res.set("Cache-Control", "no-store").type("html").send(renderBook(book, { related }));
+  });
+
+  router.post("/orders", (req, res) => {
+    const status = appStatus(db);
+    if (!status.ok) {
+      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
+    }
+    const result = placePurchase(db, req.body ?? {});
+    if (result.ok) {
+      return res
+        .status(201)
+        .set("Cache-Control", "no-store")
+        .type("html")
+        .send(renderPurchaseConfirmation(result));
+    }
+    if (!result.book) {
+      return res
+        .status(result.status)
+        .set("Cache-Control", "no-store")
+        .type("html")
+        .send(renderCatalog([], "", result.error));
+    }
+    const related = relatedBooks(selectBooks(db), result.book);
+    return res
+      .status(result.status)
+      .set("Cache-Control", "no-store")
+      .type("html")
+      .send(renderBook(result.book, { error: result.error, values: result.values, action: "buy", related }));
   });
 
   router.post("/holds", (req, res) => {
