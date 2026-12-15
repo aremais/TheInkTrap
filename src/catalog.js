@@ -31,6 +31,10 @@ function validateBook(body) {
   if (price_cents === null) {
     return { error: "Please enter a valid price." };
   }
+  const add_stock = readAddedStock(body.add_stock);
+  if (add_stock === null) {
+    return { error: "Please enter a whole number of copies to add." };
+  }
   return {
     book: {
       title,
@@ -40,8 +44,17 @@ function validateBook(body) {
       condition_grade,
       condition_notes,
       price_cents,
+      add_stock,
     },
   };
+}
+
+function readAddedStock(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return 0;
+  if (!/^\d+$/.test(text)) return null;
+  const count = Number(text);
+  return Number.isSafeInteger(count) ? count : null;
 }
 
 function isUniqueSkuError(error) {
@@ -97,9 +110,9 @@ export function createCatalogRouter(db) {
         INSERT INTO books (
           sku, title, author, edition,
           condition_grade, condition_notes,
-          price_cents
+          price_cents, stock_count
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
         )
         .run(
@@ -110,6 +123,7 @@ export function createCatalogRouter(db) {
           book.condition_grade,
           book.condition_notes,
           book.price_cents,
+          book.add_stock,
         );
       res.status(201).json({
         message: "Book added successfully.",
@@ -146,6 +160,7 @@ export function createCatalogRouter(db) {
           condition_grade = ?,
           condition_notes = ?,
           price_cents = ?,
+          stock_count = stock_count + ?,
           updated_at = datetime('now')
         WHERE id = ?
       `,
@@ -158,6 +173,7 @@ export function createCatalogRouter(db) {
           book.condition_grade,
           book.condition_notes,
           book.price_cents,
+          book.add_stock,
           req.params.id,
         );
       if (updated.changes === 0) {

@@ -105,9 +105,35 @@ test("catalog lists, creates, edits, and deletes a book", async () => {
       }),
     });
     assert.equal(updated.status, 200);
-    const after = db.prepare("SELECT title, price_cents, condition_notes FROM books WHERE id = ?").get(saved.id);
+    const after = db.prepare("SELECT title, price_cents, condition_notes, stock_count FROM books WHERE id = ?").get(saved.id);
     assert.equal(after.price_cents, 800);
     assert.equal(after.condition_notes, "Price reduced");
+    assert.equal(after.stock_count, 0);
+
+    const stocked = await send(url, cookie, `/api/books/${saved.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...book, add_stock: "2" }),
+    });
+    assert.equal(stocked.status, 200);
+    assert.equal(db.prepare("SELECT stock_count FROM books WHERE id = ?").get(saved.id).stock_count, 2);
+
+    const again = await send(url, cookie, `/api/books/${saved.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...book, add_stock: 3 }),
+    });
+    assert.equal(again.status, 200);
+    assert.equal(db.prepare("SELECT stock_count FROM books WHERE id = ?").get(saved.id).stock_count, 5);
+
+    const badStock = await send(url, cookie, `/api/books/${saved.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...book, add_stock: "-1" }),
+    });
+    assert.equal(badStock.status, 400);
+    assert.deepEqual(await badStock.json(), { error: "Please enter a whole number of copies to add." });
+    assert.equal(db.prepare("SELECT stock_count FROM books WHERE id = ?").get(saved.id).stock_count, 5);
 
     const removed = await send(url, cookie, `/api/books/${saved.id}`, { method: "DELETE" });
     assert.equal(removed.status, 200);

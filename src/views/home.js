@@ -62,6 +62,8 @@ function catalogScreen(staff) {
          </label>
          <label>Price ($) <input name="price" id="book-price" placeholder="12.50" required /></label>
        </div>
+       <label>Add stock <input name="add_stock" id="book-stock" type="number" inputmode="numeric" min="0" step="1" placeholder="0" /></label>
+       <p id="stock-on-hand" class="quiet" hidden></p>
        <label>Condition Notes <input name="condition_notes" id="book-notes" /></label>
        <div class="grid-2">
          <button type="submit" id="catalog-submit">Add Book</button>
@@ -364,6 +366,8 @@ function staffScript() {
       function resetForm() {
         form.reset();
         document.getElementById("book-id").value = "";
+        document.getElementById("stock-on-hand").hidden = true;
+        document.getElementById("stock-on-hand").textContent = "";
         submitBtn.textContent = "Add Book";
         cancelBtn.hidden = true;
       }
@@ -395,6 +399,11 @@ function staffScript() {
             document.getElementById("book-grade").value = book.condition_grade;
             document.getElementById("book-price").value = (book.price_cents / 100).toFixed(2);
             document.getElementById("book-notes").value = book.condition_notes || "";
+            document.getElementById("book-stock").value = "";
+            const onHand = document.getElementById("stock-on-hand");
+            const copies = Number(book.stock_count || 0);
+            onHand.hidden = false;
+            onHand.textContent = copies + " on hand. The number above is added to that count.";
             submitBtn.textContent = "Save Changes";
             cancelBtn.hidden = false;
             msgEl.textContent = "Editing " + book.sku;
