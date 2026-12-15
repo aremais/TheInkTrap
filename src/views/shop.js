@@ -542,7 +542,7 @@ export function renderBook(book, { error = "", values = {}, related = [], action
           ${alert}
           ${buyForm(book, action === "buy" ? values : {})}
           ${holdForm(book, action === "hold" ? values : {})}
-          <p class="fine">Used copy from the shop shelf. Buying it charges the card and takes it off the count. A hold keeps it until pickup, and the desk takes payment then.</p>
+          <p class="fine">Used copy from the shop shelf. Buying it charges the card, emails the receipt to the address you enter, and takes it off the count. A hold keeps it until pickup, and the desk takes payment then.</p>
         </div>
       </article>
       ${neighbors}`,

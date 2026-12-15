@@ -1,12 +1,12 @@
 import { chargeTestCard } from "./payments.js";
 import { findReceipt, receiptText, saveReceipt } from "./receipts.js";
 import { taxOn } from "./sales.js";
-import { sendSandboxMail, SANDBOX_MAIL_ACCOUNT } from "./mail.js";
+import { sendMail } from "./mail.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SHOP_USERNAME = "shop";
 
-export function placePurchase(db, body) {
+export async function placePurchase(db, body) {
   const sku = String(body.sku ?? "").trim();
   const book = sku ? findBook(db, sku) : null;
   const email = String(body.email ?? "").trim();
@@ -92,7 +92,7 @@ export function placePurchase(db, body) {
 
     const receiptId = saveReceipt(db, saleId);
     tx.commit();
-    const mailed = sendReceipt(db, receiptId, email);
+    const mailed = await sendReceipt(db, receiptId, email);
     return {
       ok: true,
       book: findBook(db, sku),
@@ -119,20 +119,21 @@ function shopStaffId(db) {
   return Number(inserted.lastInsertRowid);
 }
 
-function sendReceipt(db, receiptId, email) {
+async function sendReceipt(db, receiptId, email) {
   const receipt = findReceipt(db, receiptId);
   const subject = `The Ink Trap receipt ${receipt.id}`;
   const text = receiptText(receipt);
   try {
-    const sent = sendSandboxMail({ to: email, subject, text });
+    const sent = await sendMail({ to: email, subject, text });
     db.prepare(
       `
       INSERT INTO receipt_emails (receipt_id, to_email, subject, body, provider, provider_id)
       VALUES (?, ?, ?, ?, ?, ?)
     `,
-    ).run(receipt.id, sent.to, subject, text, SANDBOX_MAIL_ACCOUNT, sent.id);
+    ).run(receipt.id, sent.to, subject, text, sent.account, sent.id);
     return true;
-  } catch {
+  } catch (error) {
+    console.error(`Receipt email to ${email} failed: ${error.message}`);
     return false;
   }
 }

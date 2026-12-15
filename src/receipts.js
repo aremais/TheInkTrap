@@ -1,5 +1,5 @@
 import express from "express";
-import { sendSandboxMail } from "./mail.js";
+import { sendMail } from "./mail.js";
 import { STORE } from "./store.js";
 
 function money(cents) {
@@ -191,20 +191,20 @@ export function createReceiptRouter(db) {
     res.set("Cache-Control", "no-store").json(receipt);
   });
 
-  router.post("/:id/email", (req, res) => {
+  router.post("/:id/email", async (req, res) => {
     const receipt = findReceipt(db, req.params.id);
     if (!receipt) return res.status(404).json({ error: "That receipt is not on file." });
     const email = String(req.body.email ?? "").trim();
     let sent;
     try {
-      sent = sendSandboxMail({
+      sent = await sendMail({
         to: email,
         subject: `The Ink Trap receipt ${receipt.id}`,
         text: receiptText(receipt),
       });
     } catch (error) {
-      const refused = /refused that address/i.test(error.message);
-      return res.status(refused ? 502 : 400).json({ error: error.message });
+      const invalid = /valid email|subject and a message/i.test(error.message);
+      return res.status(invalid ? 400 : 502).json({ error: error.message });
     }
     db.prepare(
       `

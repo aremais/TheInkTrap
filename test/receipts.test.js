@@ -112,7 +112,7 @@ test("a cash sale prints, emails through the sandbox, and reprints the saved tit
     const staffPage = await send(url, cashier, "/staff");
     const html = await staffPage.text();
     assert.match(html, /id="receipt-list"/);
-    assert.match(html, /local mail sandbox/);
+    assert.match(html, /email it to the address you enter/);
   } finally {
     server.close();
     db.close();

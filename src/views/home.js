@@ -278,7 +278,7 @@ function receiptScreen(staff) {
   if (!staff) return locked("Receipts", "Print or email the sale receipt.");
   return frame(
     "Receipts",
-    `<p>A completed sale keeps a receipt with the store, the lines, tax, the total, and the payment. Print it, or email it through the local mail sandbox. The saved receipt can be printed again. No outside mail service is called.</p>
+    `<p>A completed sale keeps a receipt with the store, the lines, tax, the total, and the payment. Print it, or email it to the address you enter. The saved receipt can be printed again.</p>
      <p id="receipt-msg" class="form-error" role="status"></p>
      <div id="receipt-list" class="catalog-list"><p>No receipts yet.</p></div>`,
     { live: true, wide: true },

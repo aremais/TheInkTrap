@@ -45,7 +45,7 @@ Signed-in staff search the catalog from the Search frame. A match can be part of
 
 Cash records the amount tendered and the change due. Card uses the sandbox below. Confirming the payment saves the sale, its lines, the stock drop, and a customer receipt together. A declined card leaves the sale open and leaves stock unchanged. A sale is refused when the copy is already out of stock.
 
-The receipt prints the store name and address, each line, the tax, the total, and the payment. Print opens `/staff/receipts/<id>`, and that same page is the reprint. Email sends it through the local mail sandbox and stores the provider message id. The sandbox account is `mail_inktrap_sandbox` and the key is `mk_test_inktrap_sandbox`. `bounce@example.com` is refused, and the receipt stays on file. No outside mail service is called.
+The receipt prints the store name and address, each line, the tax, the total, and the payment. Print opens `/staff/receipts/<id>`, and that same page is the reprint. A shop purchase emails that receipt to the address entered on the book. Staff can email a saved receipt to an address too. The message is from `receipts@theinktrap.net`. `bounce@example.com` is refused, and the receipt stays on file.
 
 ```bash
 npm run mail:test

@@ -64,12 +64,12 @@ export function createShopRouter(db) {
     res.set("Cache-Control", "no-store").type("html").send(renderBook(book, { related }));
   });
 
-  router.post("/orders", (req, res) => {
+  router.post("/orders", async (req, res) => {
     const status = appStatus(db);
     if (!status.ok) {
       return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
     }
-    const result = placePurchase(db, req.body ?? {});
+    const result = await placePurchase(db, req.body ?? {});
     if (result.ok) {
       return res
         .status(201)
