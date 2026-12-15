@@ -38,13 +38,13 @@ test("the shop lists the shelf, a copy, and a search", async () => {
     assert.match(detail, /Penguin Classics/);
     assert.match(detail, /Fine/);
     assert.match(detail, /\$10\.00/);
-    assert.match(detail, /Buy this copy/);
+    assert.match(detail, /Add to cart/);
     assert.match(detail, /Hold this copy/);
 
     const gone = await fetch(`${url}/books/IT-1050`);
     const missingCopy = await gone.text();
     assert.match(missingCopy, /Out of stock/);
-    assert.equal(missingCopy.includes("Buy this copy"), false);
+    assert.equal(missingCopy.includes("Add to cart"), false);
 
     const missing = await fetch(`${url}/books/IT-9999`);
     assert.equal(missing.status, 404);

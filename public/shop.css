@@ -402,6 +402,19 @@ h2 {
   padding: 0.35rem 0.35rem 0.35rem 0.7rem;
 }
 
+.cart-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--yellow);
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  padding: 0.35rem 0.35rem 0.35rem 0.7rem;
+}
+
 .trap-count {
   min-width: 1.8rem;
   height: 1.8rem;
@@ -889,6 +902,7 @@ h2 {
 .news-row input,
 .field input,
 .field textarea,
+.field select,
 .search-field input {
   width: 100%;
   background: transparent;
@@ -1662,6 +1676,7 @@ h2 {
 .checkout-block {
   background: var(--paper);
   color: var(--ink);
+  color-scheme: light;
 }
 
 .checkout-main {
@@ -1915,6 +1930,64 @@ h2 {
   font-family: var(--sans);
   font-weight: 800;
   letter-spacing: -0.04em;
+}
+
+.line form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.line-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.line-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.line-qty input {
+  width: 3rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.15rem 0;
+}
+
+button.text-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.same-ship {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.15rem 0 0.85rem;
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.same-ship input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--magenta);
 }
 
 .hold select {

@@ -1,11 +1,14 @@
 import express from "express";
+import { clearCart, countCart, loadCart, parseQuantity, readCart, setLine, stockMessage, writeCart } from "./cart.js";
 import { appStatus } from "./db.js";
-import { searchBooks } from "./search.js";
 import { placeHold } from "./holds.js";
-import { placePurchase } from "./orders.js";
+import { placeCheckout } from "./orders.js";
+import { searchBooks } from "./search.js";
 import {
   renderBook,
+  renderCart,
   renderCatalog,
+  renderCheckout,
   renderHoldConfirmation,
   renderMissing,
   renderPress,
@@ -21,105 +24,181 @@ export function createShopRouter(db) {
 
   router.get("/", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
-    }
+    if (!status.ok) return unavailable(res, req);
     const books = selectBooks(db);
     const featured = FEATURED.map((sku) => books.find((book) => book.sku === sku)).filter(Boolean);
-    res.set("Cache-Control", "no-store").type("html").send(renderShopHome(featured, books));
+    page(res, 200, renderShopHome(featured, books, badge(req)));
   });
 
   router.get("/press", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
-    }
-    res.set("Cache-Control", "no-store").type("html").send(renderPress());
+    if (!status.ok) return unavailable(res, req);
+    page(res, 200, renderPress({ cartCount: badge(req) }));
   });
 
   router.get("/books", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
-    }
+    if (!status.ok) return unavailable(res, req);
     const q = String(req.query.q ?? "").trim().slice(0, 80);
     const grade = String(req.query.grade ?? "").trim();
     const sort = String(req.query.sort ?? "").trim();
     let books = q ? searchBooks(db, q) : selectBooks(db);
     if (grade) books = books.filter((book) => book.condition_grade === grade);
     books = sortBooks(books, sort);
-    res.set("Cache-Control", "no-store").type("html").send(renderCatalog(books, q, "", { grade, sort }));
+    page(res, 200, renderCatalog(books, q, "", { grade, sort, cartCount: badge(req) }));
   });
 
   router.get("/books/:sku", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
-    }
+    if (!status.ok) return unavailable(res, req);
     const book = findBook(db, req.params.sku);
-    if (!book) {
-      return res.status(404).set("Cache-Control", "no-store").type("html").send(renderMissing());
-    }
+    if (!book) return page(res, 404, renderMissing({ cartCount: badge(req) }));
     const related = relatedBooks(selectBooks(db), book);
-    res.set("Cache-Control", "no-store").type("html").send(renderBook(book, { related }));
+    page(res, 200, renderBook(book, { related, cartCount: badge(req) }));
   });
 
-  router.post("/orders", async (req, res) => {
+  router.get("/cart", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
+    if (!status.ok) return unavailable(res, req);
+    const loaded = syncCart(req, res, db);
+    const error = String(req.query.error ?? "").trim().slice(0, 200);
+    page(
+      res,
+      200,
+      renderCart({
+        items: loaded.items,
+        notices: loaded.notices,
+        error,
+        cartCount: countCart(loaded.items),
+      }),
+    );
+  });
+
+  router.post("/cart", (req, res) => {
+    const status = appStatus(db);
+    if (!status.ok) return unavailable(res, req);
+    const intent = String(req.body?.intent ?? "add").trim();
+    const sku = String(req.body?.sku ?? "").trim();
+    const lines = readCart(req);
+
+    if (intent === "remove" || (intent === "set" && String(req.body?.quantity ?? "").trim() === "0")) {
+      if (!sku) return page(res, 404, renderMissing({ cartCount: badge(req) }));
+      writeCart(res, req, setLine(lines, sku, 0));
+      return res.redirect(303, "/cart");
     }
-    const result = await placePurchase(db, req.body ?? {});
+
+    const book = sku ? findBook(db, sku) : null;
+    if (!book) return page(res, 404, renderMissing({ cartCount: badge(req) }));
+
+    if (intent === "set") {
+      const quantity = parseQuantity(req.body?.quantity);
+      if (!quantity) return res.redirect(303, `/cart?error=${encodeURIComponent("Enter a quantity.")}`);
+      if (quantity > book.stock_count) {
+        return res.redirect(303, `/cart?error=${encodeURIComponent(stockMessage(book))}`);
+      }
+      writeCart(res, req, setLine(lines, book.sku, quantity));
+      return res.redirect(303, "/cart");
+    }
+
+    const quantity = parseQuantity(req.body?.quantity);
+    const related = relatedBooks(selectBooks(db), book);
+    if (!quantity) {
+      return page(res, 400, renderBook(book, { error: "Enter a quantity.", related, cartCount: badge(req) }));
+    }
+    const current = lines.find((line) => line.sku === book.sku)?.quantity ?? 0;
+    if (book.stock_count < 1 || current + quantity > book.stock_count) {
+      return page(
+        res,
+        409,
+        renderBook(book, {
+          error: stockMessage(book),
+          related,
+          cartCount: badge(req),
+        }),
+      );
+    }
+    writeCart(res, req, setLine(lines, book.sku, current + quantity));
+    return res.redirect(303, "/cart");
+  });
+
+  router.get("/checkout", (req, res) => {
+    const status = appStatus(db);
+    if (!status.ok) return unavailable(res, req);
+    const loaded = syncCart(req, res, db);
+    const error = loaded.notices.join(" ");
+    page(
+      res,
+      200,
+      renderCheckout({
+        items: loaded.items,
+        error,
+        cartCount: countCart(loaded.items),
+      }),
+    );
+  });
+
+  router.post("/checkout", async (req, res) => {
+    const status = appStatus(db);
+    if (!status.ok) return unavailable(res, req);
+    const lines = readCart(req);
+    const result = await placeCheckout(db, lines, req.body ?? {});
     if (result.ok) {
-      return res
-        .status(201)
-        .set("Cache-Control", "no-store")
-        .type("html")
-        .send(renderPurchaseConfirmation(result));
+      clearCart(res, req);
+      return page(res, 201, renderPurchaseConfirmation({ ...result, cartCount: 0 }));
     }
-    if (!result.book) {
-      return res
-        .status(result.status)
-        .set("Cache-Control", "no-store")
-        .type("html")
-        .send(renderCatalog([], "", result.error));
-    }
-    const related = relatedBooks(selectBooks(db), result.book);
-    return res
-      .status(result.status)
-      .set("Cache-Control", "no-store")
-      .type("html")
-      .send(renderBook(result.book, { error: result.error, values: result.values, action: "buy", related }));
+    const loaded = loadCart(db, lines);
+    page(
+      res,
+      result.status,
+      renderCheckout({
+        items: loaded.items,
+        error: result.error,
+        values: result.values,
+        cartCount: countCart(loaded.items),
+      }),
+    );
   });
 
   router.post("/holds", (req, res) => {
     const status = appStatus(db);
-    if (!status.ok) {
-      return res.status(503).set("Cache-Control", "no-store").type("html").send(renderUnavailable());
-    }
+    if (!status.ok) return unavailable(res, req);
     const result = placeHold(db, req.body ?? {});
     if (result.ok) {
-      return res
-        .status(201)
-        .set("Cache-Control", "no-store")
-        .type("html")
-        .send(renderHoldConfirmation(result));
+      return page(res, 201, renderHoldConfirmation({ ...result, cartCount: badge(req) }));
     }
     if (!result.book) {
-      return res
-        .status(result.status)
-        .set("Cache-Control", "no-store")
-        .type("html")
-        .send(renderCatalog([], "", result.error));
+      return page(res, result.status, renderCatalog([], "", result.error, { cartCount: badge(req) }));
     }
-    return res
-      .status(result.status)
-      .set("Cache-Control", "no-store")
-      .type("html")
-      .send(renderBook(result.book, { error: result.error, values: result.values }));
+    page(
+      res,
+      result.status,
+      renderBook(result.book, { error: result.error, values: result.values, cartCount: badge(req) }),
+    );
   });
 
   return router;
+}
+
+function syncCart(req, res, db) {
+  const loaded = loadCart(db, readCart(req));
+  writeCart(
+    res,
+    req,
+    loaded.items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
+  );
+  return loaded;
+}
+
+function badge(req) {
+  return countCart(readCart(req));
+}
+
+function page(res, status, html) {
+  res.status(status).set("Cache-Control", "no-store").type("html").send(html);
+}
+
+function unavailable(res, req) {
+  page(res, 503, renderUnavailable({ cartCount: badge(req) }));
 }
 
 function selectBooks(db) {

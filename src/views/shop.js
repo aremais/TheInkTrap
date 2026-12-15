@@ -1,4 +1,5 @@
-import { taxOn } from "../sales.js";
+import { quoteCart } from "../cart.js";
+import { COUNTRIES, SHIPPING_METHODS } from "../checkout.js";
 import { STORE } from "../store.js";
 
 const TONES = [
@@ -95,6 +96,15 @@ function mark() {
     </svg>`;
 }
 
+function cartLink(count, current) {
+  const copies = Number(count) || 0;
+  const currentAttr = current === "cart" ? ` aria-current="page"` : "";
+  return `<a class="cart-link" href="/cart"${currentAttr}>
+      <span>Cart</span>
+      <span class="trap-count">${pad(copies)}</span>
+    </a>`;
+}
+
 function wordmark() {
   return `<a class="wordmark" href="/">
       ${mark()}
@@ -126,7 +136,7 @@ function navLinks(current) {
     .join("");
 }
 
-function shell({ heading, main, current = "", query = "" }) {
+function shell({ heading, main, current = "", query = "", cartCount = 0 }) {
   const title = heading === "The Ink Trap" ? "The Ink Trap" : `${heading} — The Ink Trap`;
   return `<!DOCTYPE html>
 <html lang="en">
@@ -153,6 +163,7 @@ function shell({ heading, main, current = "", query = "" }) {
         <nav class="desk-nav" aria-label="Shop">${navLinks(current)}</nav>
         <div class="header-tools">
           ${searchForm(query)}
+          ${cartLink(cartCount, current)}
           <a class="trap-link" href="/staff"><span>The Desk</span></a>
           <label id="menu-label" class="menu-btn" for="nav-toggle">Menu</label>
         </div>
@@ -161,6 +172,7 @@ function shell({ heading, main, current = "", query = "" }) {
         <label class="nav-close" for="nav-toggle" aria-hidden="true">Close</label>
         <nav aria-label="Shop">
           <a href="/">Home</a>
+          <a href="/cart"${current === "cart" ? ` class="active" aria-current="page"` : ""}>Cart</a>
           ${navLinks(current)}
         </nav>
         ${searchForm(query)}
@@ -189,6 +201,7 @@ function footer() {
         <nav class="footer-nav" aria-label="Footer">
           <p class="kicker">Move</p>
           <a href="/books">The Shelf</a>
+          <a href="/cart">Cart</a>
           <a href="/press">The Press</a>
           <a href="/staff">The Desk</a>
         </nav>
@@ -270,7 +283,7 @@ function marquee() {
     </div>`;
 }
 
-export function renderShopHome(featured, books) {
+export function renderShopHome(featured, books, cartCount = 0) {
   const lead = featured[0];
   const rest = featured.slice(1);
   const featuredSkus = new Set(featured.map((book) => book.sku));
@@ -330,6 +343,7 @@ export function renderShopHome(featured, books) {
 
   return shell({
     heading: "The Ink Trap",
+    cartCount,
     main: `<div class="wrap">
         <section class="hero">
           <div class="hero-copy">
@@ -406,6 +420,7 @@ export function renderShopHome(featured, books) {
 export function renderCatalog(books, q = "", notice = "", filters = {}) {
   const grade = GRADES.some((item) => item.name === filters.grade) ? filters.grade : "";
   const sort = SORTS.some((item) => item.id === filters.sort) ? filters.sort : "shelf";
+  const cartCount = Number(filters.cartCount) || 0;
   const heading = q ? `Results for ${q}` : "Every book in the trap.";
   const chips = [`<a class="chip${grade ? "" : " active"}" href="${shelfHref({ q, sort })}">All</a>`]
     .concat(
@@ -435,6 +450,7 @@ export function renderCatalog(books, q = "", notice = "", filters = {}) {
     heading: q ? `Results for ${q}` : "The Shelf",
     current: "shelf",
     query: q,
+    cartCount,
     main: `<div class="wrap page-pad">
         <header class="page-head">
           <p class="kicker">The Shelf</p>
@@ -460,24 +476,18 @@ export function renderCatalog(books, q = "", notice = "", filters = {}) {
   });
 }
 
-function buyForm(book, values = {}) {
+function addForm(book) {
   if (book.stock_count <= 0) return "";
-  const total = book.price_cents + taxOn(book.price_cents);
-  return `<form class="offer" method="post" action="/orders">
-      <h2>Buy this copy</h2>
-      <p class="offer-total">${escapeHtml(money(total))} with tax</p>
+  const max = Math.min(book.stock_count, 99);
+  return `<form class="offer" method="post" action="/cart">
+      <h2>Add to cart</h2>
+      <p class="offer-total">${escapeHtml(money(book.price_cents))}</p>
       <input type="hidden" name="sku" value="${escapeHtml(book.sku)}" />
-      <label class="field">Name
-        <input name="name" required maxlength="80" value="${escapeHtml(values.name || "")}" />
+      <label class="field">Copies
+        <input name="quantity" type="number" min="1" max="${max}" value="1" required />
       </label>
-      <label class="field">Email
-        <input name="email" type="email" required maxlength="120" value="${escapeHtml(values.email || "")}" />
-      </label>
-      <label class="field">Card
-        <input name="card_number" inputmode="numeric" autocomplete="off" required maxlength="24" />
-      </label>
-      <button class="btn btn-yellow" type="submit">Buy this copy</button>
-      <p class="fine">The sandbox Visa test card is 4242 4242 4242 4242. The number is not stored.</p>
+      <button class="btn btn-yellow" type="submit">Add to cart</button>
+      <p class="fine">Tax and shipping are added at checkout.</p>
     </form>`;
 }
 
@@ -504,7 +514,7 @@ function holdForm(book, values = {}) {
     </form>`;
 }
 
-export function renderBook(book, { error = "", values = {}, related = [], action = "hold" } = {}) {
+export function renderBook(book, { error = "", values = {}, related = [], action = "hold", cartCount = 0 } = {}) {
   const notes = book.condition_notes ? `<blockquote class="pull">${escapeHtml(book.condition_notes)}</blockquote>` : "";
   const alert = error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : "";
   const neighbors = related.length
@@ -522,6 +532,7 @@ export function renderBook(book, { error = "", values = {}, related = [], action
   return shell({
     heading: book.title,
     current: "shelf",
+    cartCount,
     main: `<article class="book-layout">
         <div class="book-stage">
           <div class="stage-cover">${cover(book)}</div>
@@ -540,27 +551,204 @@ export function renderBook(book, { error = "", values = {}, related = [], action
           </dl>
           <p class="book-price">${escapeHtml(money(book.price_cents))}</p>
           ${alert}
-          ${buyForm(book, action === "buy" ? values : {})}
+          ${addForm(book)}
           ${holdForm(book, action === "hold" ? values : {})}
-          <p class="fine">Used copy from the shop shelf. Buying it charges the card, emails the receipt to the address you enter, and takes it off the count. A hold keeps it until pickup, and the desk takes payment then.</p>
+          <p class="fine">Used copy from the shop shelf. Add it to the cart, then checkout takes the buyer, the shipping address, and the card. A hold keeps one copy until pickup, and the desk takes payment then.</p>
         </div>
       </article>
       ${neighbors}`,
   });
 }
 
-export function renderPurchaseConfirmation({ name, email, book, total_cents, card_last4, mailed }) {
+export function renderCart({ items = [], notices = [], error = "", cartCount = 0 } = {}) {
+  const alerts = [error, ...notices].filter(Boolean);
+  const alert = alerts.map((note) => `<p class="form-error" role="alert">${escapeHtml(note)}</p>`).join("");
+  if (!items.length) {
+    return shell({
+      heading: "Cart",
+      current: "cart",
+      cartCount,
+      main: `<div class="wrap page-pad not-found">
+          <p class="kicker">Cart</p>
+          <h1>The cart is empty.</h1>
+          ${alert}
+          <a class="btn btn-yellow" href="/books">Back to the shelf</a>
+        </div>`,
+    });
+  }
+  const quote = quoteCart(items, 0);
+  return shell({
+    heading: "Cart",
+    current: "cart",
+    cartCount,
+    main: `<div class="wrap page-pad">
+        <header class="page-head">
+          <p class="kicker">Cart</p>
+          <h1>In the trap.</h1>
+        </header>
+        ${alert}
+        <div class="checkout">
+          <div class="checkout-main">
+            <div class="checkout-block">
+              <ul class="lines">${cartLines(items, { editable: true })}</ul>
+            </div>
+          </div>
+          <aside class="checkout-side">
+            <h2>Books</h2>
+            <p class="summary-total"><span>Subtotal</span><span>${escapeHtml(money(quote.subtotal))}</span></p>
+            <p class="fine">Tax is 6% of the books. Shipping is chosen at checkout.</p>
+            <a class="btn btn-yellow" href="/checkout">Checkout</a>
+          </aside>
+        </div>
+      </div>`,
+  });
+}
+
+export function renderCheckout({ items = [], error = "", values = {}, cartCount = 0 } = {}) {
+  if (!items.length) {
+    return shell({
+      heading: "Checkout",
+      current: "cart",
+      cartCount,
+      main: `<div class="checkout-wrap">
+          <p class="kicker">Checkout</p>
+          <h1>The cart is empty.</h1>
+          ${error ? `<p class="checkout-error" role="alert">${escapeHtml(error)}</p>` : ""}
+          <a class="btn btn-yellow" href="/books">Back to the shelf</a>
+        </div>`,
+    });
+  }
+
+  const methodId = SHIPPING_METHODS.some((method) => method.id === values.shipping_method)
+    ? values.shipping_method
+    : "media";
+  const method = SHIPPING_METHODS.find((item) => item.id === methodId);
+  const quote = quoteCart(items, method.cents);
+  const same = values.ship_same !== false;
+  const choices = SHIPPING_METHODS.map(
+    (item) => `<label>
+        <input type="radio" name="shipping_method" value="${item.id}"${item.id === methodId ? " checked" : ""} required />
+        <span>${escapeHtml(item.label)} · ${escapeHtml(money(item.cents))}</span>
+      </label>`,
+  ).join("");
+  const alert = error ? `<p class="checkout-error" role="alert">${escapeHtml(error)}</p>` : "";
+
+  return shell({
+    heading: "Checkout",
+    current: "cart",
+    cartCount,
+    main: `<div class="checkout-wrap">
+        <p class="kicker">Checkout</p>
+        <h1>Pay and ship it.</h1>
+        ${alert}
+        <form class="checkout" method="post" action="/checkout" autocomplete="on">
+          <div class="checkout-main">
+            <fieldset class="checkout-block">
+              <legend>Buyer</legend>
+              <div class="address-grid">
+                ${textField("Name", "name", values.name, { span: true, autocomplete: "name" })}
+                ${textField("Email", "email", values.email, { type: "email", autocomplete: "email", max: 120 })}
+                ${textField("Phone", "phone", values.phone, { type: "tel", required: false, autocomplete: "tel", max: 20 })}
+              </div>
+            </fieldset>
+            <fieldset class="checkout-block">
+              <legend>Your address</legend>
+              <div class="address-grid">
+                ${textField("Street", "bill_line1", values.bill_line1, { span: true, autocomplete: "billing address-line1" })}
+                ${textField("Apartment, suite", "bill_line2", values.bill_line2, { span: true, required: false, autocomplete: "billing address-line2" })}
+                ${textField("City", "bill_city", values.bill_city, { autocomplete: "billing address-level2" })}
+                ${textField("State / region", "bill_region", values.bill_region, { max: 40, autocomplete: "billing address-level1" })}
+                ${textField("Postal code", "bill_postal", values.bill_postal, { max: 12, autocomplete: "billing postal-code" })}
+                ${countryField("bill_country", values.bill_country, "billing country-name")}
+              </div>
+            </fieldset>
+            <fieldset class="checkout-block">
+              <legend>Shipping</legend>
+              <label class="same-ship">
+                <input type="checkbox" name="ship_same" value="1"${same ? " checked" : ""} />
+                Ship to this address
+              </label>
+              <div class="address-grid">
+                ${textField("Street", "ship_line1", values.ship_line1, { span: true, required: false, autocomplete: "shipping address-line1" })}
+                ${textField("Apartment, suite", "ship_line2", values.ship_line2, { span: true, required: false, autocomplete: "shipping address-line2" })}
+                ${textField("City", "ship_city", values.ship_city, { required: false, autocomplete: "shipping address-level2" })}
+                ${textField("State / region", "ship_region", values.ship_region, { max: 40, required: false, autocomplete: "shipping address-level1" })}
+                ${textField("Postal code", "ship_postal", values.ship_postal, { max: 12, required: false, autocomplete: "shipping postal-code" })}
+                ${countryField("ship_country", values.ship_country || values.bill_country, "shipping country-name")}
+              </div>
+              <div class="choice-row" role="radiogroup" aria-label="Shipping method">${choices}</div>
+              <p class="fine">Media Mail is the slow book rate. Ground is faster. Tax is 6% of the books, not the postage.</p>
+            </fieldset>
+            <fieldset class="checkout-block">
+              <legend>Card</legend>
+              <div class="address-grid">
+                ${textField("Name on card", "card_name", values.card_name, { span: true, autocomplete: "cc-name" })}
+                <label class="field span-2">Card number
+                  <input name="card_number" inputmode="numeric" autocomplete="cc-number" required maxlength="24" placeholder="4242 4242 4242 4242" />
+                </label>
+                <label class="field">Month
+                  <select name="exp_month" autocomplete="cc-exp-month" required>${monthOptions(values.exp_month)}</select>
+                </label>
+                <label class="field">Year
+                  <select name="exp_year" autocomplete="cc-exp-year" required>${yearOptions(values.exp_year)}</select>
+                </label>
+                <label class="field">Security code
+                  <input name="cvc" inputmode="numeric" autocomplete="cc-csc" required maxlength="3" />
+                </label>
+              </div>
+              <p class="fine">The sandbox Visa test card is 4242 4242 4242 4242. Any future expiration and any 3-digit code will do. The card number and the security code are not stored.</p>
+            </fieldset>
+            <button class="btn btn-yellow" type="submit">Place order</button>
+          </div>
+          <aside class="checkout-side">
+            <h2>Your order</h2>
+            <ul class="lines">${cartLines(items)}</ul>
+            ${tally(quote)}
+          </aside>
+        </form>
+        ${shippingScript(quote.subtotal, quote.tax)}
+      </div>`,
+  });
+}
+
+export function renderPurchaseConfirmation({
+  name,
+  email,
+  lines = [],
+  subtotal_cents,
+  shipping_cents,
+  shipping_label,
+  tax_cents,
+  total_cents,
+  card_last4,
+  ship_lines = [],
+  bill_lines = [],
+  mailed,
+  cartCount = 0,
+}) {
   const mailLine = mailed
     ? `A receipt was sent to ${email}.`
     : "The receipt email could not be sent. This sale still stands.";
+  const sameAddress = ship_lines.join("\n") === bill_lines.join("\n");
   return shell({
     heading: "Sale confirmed",
+    cartCount,
     main: `<div class="receipt-wrap">
         <p class="kicker">Paid</p>
         <article class="receipt">
           <h1>Sold to ${escapeHtml(name)}</h1>
-          <p class="blurb-lg">${escapeHtml(book.title)} is paid for.</p>
+          <ul class="lines">${soldLines(lines)}</ul>
+          ${tally({
+            subtotal: subtotal_cents,
+            shipping: shipping_cents,
+            tax: tax_cents,
+            total: total_cents,
+          })}
           <p>Charged ${escapeHtml(money(total_cents))} to the card ending ${escapeHtml(card_last4)}.</p>
+          <p>Ships by ${escapeHtml(shipping_label)}.</p>
+          <p class="kicker">Ships to</p>
+          ${addressLines(ship_lines)}
+          ${sameAddress ? "" : `<p class="kicker">Billed to</p>${addressLines(bill_lines)}`}
           <p>${escapeHtml(mailLine)}</p>
           <a class="btn btn-ink" href="/books">Back to the shelf</a>
         </article>
@@ -568,12 +756,135 @@ export function renderPurchaseConfirmation({ name, email, book, total_cents, car
   });
 }
 
-export function renderHoldConfirmation({ name, email, pickup, book, mailed }) {
+function textField(label, name, value, { type = "text", required = true, max = 80, autocomplete = "", span = false } = {}) {
+  const classes = span ? "field span-2" : "field";
+  const req = required ? " required" : "";
+  const auto = autocomplete ? ` autocomplete="${escapeHtml(autocomplete)}"` : "";
+  return `<label class="${classes}">${escapeHtml(label)}
+        <input name="${escapeHtml(name)}" type="${type}" maxlength="${max}" value="${escapeHtml(value ?? "")}"${req}${auto} />
+      </label>`;
+}
+
+function countryField(name, selected, autocomplete) {
+  const current = COUNTRIES.includes(selected) ? selected : "United States";
+  const options = COUNTRIES.map(
+    (country) =>
+      `<option value="${escapeHtml(country)}"${country === current ? " selected" : ""}>${escapeHtml(country)}</option>`,
+  ).join("");
+  return `<label class="field span-2">Country
+      <select name="${escapeHtml(name)}" autocomplete="${escapeHtml(autocomplete)}" required>${options}</select>
+    </label>`;
+}
+
+function monthOptions(selected) {
+  const current = /^(0[1-9]|1[0-2])$/.test(selected || "")
+    ? selected
+    : String(new Date().getMonth() + 1).padStart(2, "0");
+  return Array.from({ length: 12 }, (_, index) => {
+    const value = String(index + 1).padStart(2, "0");
+    return `<option value="${value}"${value === current ? " selected" : ""}>${value}</option>`;
+  }).join("");
+}
+
+function yearOptions(selected) {
+  const start = new Date().getFullYear();
+  const year = Number(selected);
+  const current = year >= start && year <= start + 11 ? String(year) : String(start);
+  return Array.from({ length: 12 }, (_, index) => {
+    const value = String(start + index);
+    return `<option value="${value}"${value === current ? " selected" : ""}>${value}</option>`;
+  }).join("");
+}
+
+function addressLines(lines) {
+  return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
+}
+
+function tally(quote) {
+  return `<dl class="tally">
+      <div><dt>Subtotal</dt><dd>${escapeHtml(money(quote.subtotal))}</dd></div>
+      <div><dt>Shipping</dt><dd id="ship-amt">${escapeHtml(money(quote.shipping))}</dd></div>
+      <div><dt>Tax</dt><dd>${escapeHtml(money(quote.tax))}</dd></div>
+      <div><dt>Total</dt><dd id="total-amt">${escapeHtml(money(quote.total))}</dd></div>
+    </dl>`;
+}
+
+function shippingScript(subtotal, tax) {
+  const rates = Object.fromEntries(SHIPPING_METHODS.map((method) => [method.id, method.cents]));
+  return `<script>
+    (function () {
+      const rates = ${JSON.stringify(rates)};
+      const merchandise = ${Number(subtotal) || 0};
+      const tax = ${Number(tax) || 0};
+      const money = (cents) => "$" + Math.trunc(Math.abs(cents) / 100) + "." + String(Math.abs(cents) % 100).padStart(2, "0");
+      const ship = document.getElementById("ship-amt");
+      const total = document.getElementById("total-amt");
+      function paint() {
+        const picked = document.querySelector('input[name="shipping_method"]:checked');
+        const cents = rates[picked ? picked.value : "media"] ?? 0;
+        if (ship) ship.textContent = money(cents);
+        if (total) total.textContent = money(merchandise + tax + cents);
+      }
+      document.querySelectorAll('input[name="shipping_method"]').forEach((input) => {
+        input.addEventListener("change", paint);
+      });
+      paint();
+    }());
+  </script>`;
+}
+
+function cartLines(items, { editable = false } = {}) {
+  return items
+    .map((item) => {
+      const controls = editable
+        ? `<form method="post" action="/cart">
+            <input type="hidden" name="sku" value="${escapeHtml(item.sku)}" />
+            <label class="line-qty">Copies
+              <input name="quantity" inputmode="numeric" value="${escapeHtml(item.quantity)}" maxlength="2" />
+            </label>
+            <button class="btn btn-small btn-ink" name="intent" value="set" type="submit">Update</button>
+            <button class="text-button" name="intent" value="remove" type="submit">Remove</button>
+          </form>`
+        : `<p class="fine">${escapeHtml(item.quantity)} × ${escapeHtml(money(item.price_cents))}</p>`;
+      return `<li class="line">
+        <a class="line-cover" href="${bookHref(item)}">${cover(item)}</a>
+        <div class="line-main">
+          <h3><a href="${bookHref(item)}">${escapeHtml(item.title)}</a></h3>
+          <p class="author">${escapeHtml(item.author)}</p>
+          ${controls}
+        </div>
+        <div class="line-side">
+          <span class="price">${escapeHtml(money(item.line_total_cents))}</span>
+        </div>
+      </li>`;
+    })
+    .join("");
+}
+
+function soldLines(lines) {
+  return lines
+    .map(
+      (item) => `<li class="line line-plain">
+        <div class="line-main">
+          <h3>${escapeHtml(item.title)}</h3>
+          <p class="author">${escapeHtml(item.author)}</p>
+        </div>
+        <div class="line-side">
+          <span class="price">${escapeHtml(money(item.line_total_cents))}</span>
+          <span class="fine">${escapeHtml(item.quantity)} × ${escapeHtml(money(item.price_cents))}</span>
+        </div>
+      </li>`,
+    )
+    .join("");
+}
+
+export function renderHoldConfirmation({ name, email, pickup, book, mailed, cartCount = 0 }) {
   const mailLine = mailed
     ? `A confirmation was sent to ${email}.`
     : "The confirmation email could not be sent. This copy is still held.";
   return shell({
     heading: "Hold confirmed",
+    cartCount,
     main: `<div class="receipt-wrap">
         <p class="kicker">Order confirmed</p>
         <article class="receipt">
@@ -586,10 +897,11 @@ export function renderHoldConfirmation({ name, email, pickup, book, mailed }) {
   });
 }
 
-export function renderPress() {
+export function renderPress({ cartCount = 0 } = {}) {
   return shell({
     heading: "The Press",
     current: "press",
+    cartCount,
     main: `<div class="wrap page-pad press">
         <p class="kicker">The Press</p>
         <h1>Named for a cut in the letter.</h1>
@@ -630,9 +942,10 @@ export function renderPress() {
   });
 }
 
-export function renderMissing() {
+export function renderMissing({ cartCount = 0 } = {}) {
   return shell({
     heading: "Lost in the margin",
+    cartCount,
     main: `<div class="wrap page-pad not-found">
         <p class="kicker">Missing edition</p>
         <h1>That one isn't on the table.</h1>
@@ -642,9 +955,10 @@ export function renderMissing() {
   });
 }
 
-export function renderUnavailable() {
+export function renderUnavailable({ cartCount = 0 } = {}) {
   return shell({
     heading: "The Ink Trap",
+    cartCount,
     main: `<div class="wrap page-pad not-found">
         <p class="kicker">The shelf</p>
         <h1>The Ink Trap</h1>

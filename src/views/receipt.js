@@ -6,6 +6,15 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function addressBlock(title, text) {
+  if (!text) return "";
+  const lines = String(text)
+    .split("\n")
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+  return `<p>${escapeHtml(title)}</p>${lines}`;
+}
+
 function money(cents) {
   const amount = Number(cents) || 0;
   const dollars = Math.trunc(amount / 100);
@@ -35,6 +44,13 @@ export function renderReceiptPage(receipt) {
          <p>Tendered: ${escapeHtml(money(receipt.tendered_cents))}</p>
          <p>Change: ${escapeHtml(money(receipt.change_due_cents))}</p>`
       : `<p>Payment: Card ending ${escapeHtml(receipt.card_last4)}</p>`;
+  const shipping = Number(receipt.shipping_cents) || 0;
+  const merchandise = shipping ? receipt.subtotal_cents - shipping : receipt.subtotal_cents;
+  const shippingRow = shipping
+    ? `<p>Shipping (${escapeHtml(receipt.shipping_method)}): ${escapeHtml(money(shipping))}</p>`
+    : "";
+  const shipTo = addressBlock("Ship to", receipt.ship_to);
+  const billTo = addressBlock("Billed to", receipt.bill_to);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -69,10 +85,13 @@ export function renderReceiptPage(receipt) {
       <tbody>${rows}</tbody>
     </table>
     <div class="totals">
-      <p>Subtotal: ${escapeHtml(money(receipt.subtotal_cents))}</p>
+      <p>Subtotal: ${escapeHtml(money(merchandise))}</p>
+      ${shippingRow}
       <p>Tax: ${escapeHtml(money(receipt.tax_cents))}</p>
       <p>Total: ${escapeHtml(money(receipt.total_cents))}</p>
       ${payment}
+      ${shipTo}
+      ${billTo}
     </div>
   </body>
 </html>`;

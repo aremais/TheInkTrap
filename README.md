@@ -45,7 +45,7 @@ Signed-in staff search the catalog from the Search frame. A match can be part of
 
 Cash records the amount tendered and the change due. Card uses the sandbox below. Confirming the payment saves the sale, its lines, the stock drop, and a customer receipt together. A declined card leaves the sale open and leaves stock unchanged. A sale is refused when the copy is already out of stock.
 
-The receipt prints the store name and address, each line, the tax, the total, and the payment. Print opens `/staff/receipts/<id>`, and that same page is the reprint. A shop purchase emails that receipt to the address entered on the book. Staff can email a saved receipt to an address too. The message is from `receipts@theinktrap.net`. `bounce@example.com` is refused, and the receipt stays on file.
+The receipt prints the store name and address, each line, the tax, the total, and the payment. A shipped order also prints the postage and the ship-to address. Print opens `/staff/receipts/<id>`, and that same page is the reprint. A shop order emails that receipt to the buyer. Staff can email a saved receipt to an address too. The message is from `receipts@theinktrap.net`. `bounce@example.com` is refused, and the receipt stays on file.
 
 ```bash
 npm run mail:test
@@ -53,7 +53,9 @@ npm run mail:test
 
 A manager opens End of day on `/staff`, chooses a date, and sees the completed sales for that local date: how many, the revenue, and the cash versus card split. Download CSV saves that summary and each sale. A cashier does not see the totals, and the export answers "Only a manager can close the day."
 
-A shopper opens a book on `/books` and holds that copy with a name, an email, and a pickup choice of Today, Tomorrow, or This week. The copy leaves the shelf count. Staff see the hold on the Pickup frame, mark it ready, then open it on the register. Order Confirmed and Ready for Pickup go out through the same local mail sandbox. `bounce@example.com` is refused and the failure is stored on the hold. The hold still stands. No outside mail service is called.
+A shopper adds copies from a book page to a cart, then checks out. Checkout takes the buyer’s name, email, phone, billing address, and shipping address, plus Media Mail ($4.99) or Ground ($8.50). The card form takes the name on the card, the number, the expiration, and the security code. Tax is 6 percent of the books. The charge stores the last four digits. The card number and the security code are not stored.
+
+A shopper can also hold one copy from the public book page with a name, an email, and a pickup choice of Today, Tomorrow, or This week. Submitting it takes that copy off the shelf. Staff see the hold on the Pickup frame, mark it ready, then open it on the register. Order Confirmed and Ready for Pickup go out through the same local mail sandbox. `bounce@example.com` is refused and the failure is stored on the hold. The hold still stands. No outside mail service is called.
 
 A manager downloads a CSV template, or the logbook sample at `data/logbook-sample.csv`, and uploads it from the Import frame. Valid rows are saved. A row that fails validation is skipped, listed on the page, and included in a downloadable error report. A cashier cannot import. The sample has 20 new titles plus two rows the report rejects: one with no title, and one whose SKU is already on the shelf.
 

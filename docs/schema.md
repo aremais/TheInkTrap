@@ -11,12 +11,23 @@ erDiagram
   purchase_orders ||--o{ purchase_order_items : lists
   books ||--o{ purchase_order_items : "is ordered on"
   purchase_orders ||--o{ purchase_order_emails : sends
+  sales ||--o| shop_orders : ships
   sales ||--o| receipts : "is printed as"
   receipts ||--o{ receipt_lines : lists
   receipts ||--o{ receipt_emails : sends
   books ||--o{ holds : reserves
   holds ||--o{ hold_emails : sends
   holds |o--o| sales : "opens at pickup"
+
+  shop_orders {
+    int id PK
+    int sale_id FK
+    text buyer_name
+    text email
+    text ship_line1
+    text shipping_method
+    int shipping_cents
+  }
 
   staff {
     int id PK
@@ -150,5 +161,7 @@ A sale item belongs to one sale and one book. The same book appears once on a sa
 A supplier is a `publisher`, a `manufacturer`, or a `supplier`. The name is required. Contact name, email, phone, address, and notes are the contact details. A purchase order names one supplier. A supplier that already has a purchase order cannot be deleted. The status on a purchase order is `Draft`, `Sent`, `Partially Received`, `Received`, or `Cancelled`. A line belongs to one order and one book. The same book appears once on an order, and the quantity is from 1 to 999. Lines change only while the order is a draft. An email stores the order text for the supplier's address. A receipt records how many copies of each line arrived and adds that count to stock in one save. Received can pass the ordered quantity. A line still short of the order is a shortage. A line past the order is an overage. The order becomes Partially Received while any line is short, and Received when every line has arrived in full. A cancelled order cannot be received.
 
 A shopper can hold one copy from the public book page. The hold stores the name, the email, and a pickup choice of Today, Tomorrow, or This week. Submitting it takes that copy off the shelf. A book with a hold on record cannot be deleted. Status moves from Confirmed to Ready, then to Picked Up. Picked Up names the open sale at the register, and paying that sale takes the copy. Order Confirmed and Ready for Pickup are sent through the local mail sandbox. A refused address is stored on the hold, and the hold still stands. No outside mail service is called.
+
+A shopper can also put copies in a cart and check out. The order stores the buyer name, email, phone, billing address, and shipping address. Shipping is `media` (Media Mail, 499 cents) or `ground` (Ground, 850 cents). Tax is 6 percent of the book subtotal. The sale subtotal includes the shipping amount, and the receipt prints merchandise, shipping, tax, and the total on their own lines. The card form takes the name, number, expiration, and security code. The sale stores the sandbox payment id and the last four digits. It does not store the card number or the security code.
 
 A completed sale keeps one customer receipt. The receipt stores the store name and address, the cashier, each line's title and price, the tax, the total, and the payment. Cash keeps the tendered amount and the change. Card keeps the last four digits and does not keep a cash tender. Printing that saved receipt again is a reprint. Email sends that receipt to the address entered for the sale, or to an address entered later on the desk. A refused address leaves the receipt on file.

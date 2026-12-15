@@ -1,70 +1,61 @@
+import { quoteCart, stockMessage } from "./cart.js";
+import { formatAddress, parseCheckout } from "./checkout.js";
 import { chargeTestCard } from "./payments.js";
 import { findReceipt, receiptText, saveReceipt } from "./receipts.js";
-import { taxOn } from "./sales.js";
 import { sendMail } from "./mail.js";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SHOP_USERNAME = "shop";
 
-export async function placePurchase(db, body) {
-  const sku = String(body.sku ?? "").trim();
-  const book = sku ? findBook(db, sku) : null;
-  const email = String(body.email ?? "").trim();
-  const name = cleanName(body.name);
-  const cardNumber = String(body.card_number ?? "").trim();
-  const values = {
-    name: String(body.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80),
-    email: email.slice(0, 120),
-  };
-
-  if (!book) {
-    return { ok: false, status: 404, error: "That copy is not on the shelf." };
+export async function placeCheckout(db, lines, body) {
+  const parsed = parseCheckout(body);
+  const values = parsed.values ?? {};
+  if (!lines.length) {
+    return { ok: false, status: 400, values, error: "Your cart is empty." };
   }
-  if (!name) {
-    return { ok: false, status: 400, book, values, error: "Enter a name." };
-  }
-  if (email.length > 120 || !EMAIL.test(email)) {
-    return { ok: false, status: 400, book, values, error: "Please enter a valid email." };
-  }
-  if (!cardNumber) {
-    return { ok: false, status: 400, book, values, error: "Enter the card number." };
+  if (!parsed.ok) {
+    return { ok: false, status: 400, values, error: parsed.error };
   }
 
+  const { buyer, card } = parsed;
   const tx = transaction(db);
   try {
-    const reserved = db
-      .prepare(
-        `
-        UPDATE books
-        SET stock_count = stock_count - 1, updated_at = datetime('now')
-        WHERE id = ? AND stock_count >= 1
-      `,
-      )
-      .run(book.id);
-    if (reserved.changes !== 1) {
-      tx.rollback();
-      return {
-        ok: false,
-        status: 409,
-        book: findBook(db, sku),
-        values,
-        error: "That copy is out of stock.",
-      };
+    const items = [];
+    for (const line of lines) {
+      const book = findBook(db, line.sku);
+      if (!book) {
+        tx.rollback();
+        return { ok: false, status: 409, values, error: "That copy is not on the shelf." };
+      }
+      if (line.quantity > book.stock_count) {
+        tx.rollback();
+        return { ok: false, status: 409, values, error: stockMessage(book) };
+      }
+      const reserved = db
+        .prepare(
+          `
+          UPDATE books
+          SET stock_count = stock_count - ?, updated_at = datetime('now')
+          WHERE id = ? AND stock_count >= ?
+        `,
+        )
+        .run(line.quantity, book.id, line.quantity);
+      if (reserved.changes !== 1) {
+        tx.rollback();
+        return { ok: false, status: 409, values, error: stockMessage(findBook(db, line.sku) ?? book) };
+      }
+      items.push({ ...book, quantity: line.quantity });
     }
 
-    const subtotal = book.price_cents;
-    const tax = taxOn(subtotal);
-    const total = subtotal + tax;
+    const quote = quoteCart(items, buyer.method.cents);
     let charge;
     try {
-      charge = chargeTestCard({ cardNumber, amountCents: total });
+      charge = chargeTestCard({ cardNumber: card.number, amountCents: quote.total });
     } catch (error) {
       tx.rollback();
       const declined = /declined/i.test(error.message);
       return {
         ok: false,
         status: declined ? 402 : 400,
-        book: findBook(db, sku),
         values,
         error: error.message,
       };
@@ -81,25 +72,96 @@ export async function placePurchase(db, body) {
         ) VALUES (?, 'completed', 'card', ?, ?, ?, ?, ?, datetime('now'))
       `,
       )
-      .run(staffId, subtotal, tax, total, charge.id, charge.last4);
+      .run(
+        staffId,
+        quote.subtotal + quote.shipping,
+        quote.tax,
+        quote.total,
+        charge.id,
+        charge.last4,
+      );
     const saleId = Number(sale.lastInsertRowid);
-    db.prepare(
+    const insertItem = db.prepare(
       `
       INSERT INTO sale_items (sale_id, book_id, quantity, unit_price_cents, line_total_cents)
-      VALUES (?, ?, 1, ?, ?)
+      VALUES (?, ?, ?, ?, ?)
     `,
-    ).run(saleId, book.id, subtotal, subtotal);
+    );
+    for (const item of items) {
+      insertItem.run(saleId, item.id, item.quantity, item.price_cents, item.price_cents * item.quantity);
+    }
 
+    const { billing, shippingAddress } = buyer;
+    db.prepare(
+      `
+      INSERT INTO shop_orders (
+        sale_id, buyer_name, email, phone,
+        bill_line1, bill_line2, bill_city, bill_region, bill_postal, bill_country,
+        ship_line1, ship_line2, ship_city, ship_region, ship_postal, ship_country,
+        shipping_method, shipping_cents
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    ).run(
+      saleId,
+      buyer.name,
+      buyer.email,
+      buyer.phone,
+      billing.line1,
+      billing.line2,
+      billing.city,
+      billing.region,
+      billing.postal,
+      billing.country,
+      shippingAddress.line1,
+      shippingAddress.line2,
+      shippingAddress.city,
+      shippingAddress.region,
+      shippingAddress.postal,
+      shippingAddress.country,
+      buyer.method.id,
+      buyer.method.cents,
+    );
+
+    const shipLines = formatAddress(buyer.name, shippingAddress);
+    const billLines = formatAddress(buyer.name, billing);
     const receiptId = saveReceipt(db, saleId);
+    db.prepare(
+      `
+      UPDATE receipts
+      SET shipping_cents = ?, shipping_method = ?, ship_to = ?, bill_to = ?
+      WHERE id = ?
+    `,
+    ).run(
+      buyer.method.cents,
+      buyer.method.label,
+      shipLines.join("\n"),
+      billLines.join("\n") === shipLines.join("\n") ? "" : billLines.join("\n"),
+      receiptId,
+    );
+
     tx.commit();
-    const mailed = await sendReceipt(db, receiptId, email);
+    const mailed = await sendReceipt(db, receiptId, buyer.email);
     return {
       ok: true,
-      book: findBook(db, sku),
-      name,
-      email,
-      total_cents: total,
+      name: buyer.name,
+      email: buyer.email,
+      phone: buyer.phone,
+      lines: items.map((item) => ({
+        sku: item.sku,
+        title: item.title,
+        author: item.author,
+        quantity: item.quantity,
+        price_cents: item.price_cents,
+        line_total_cents: item.price_cents * item.quantity,
+      })),
+      subtotal_cents: quote.subtotal,
+      shipping_cents: quote.shipping,
+      shipping_label: buyer.method.label,
+      tax_cents: quote.tax,
+      total_cents: quote.total,
       card_last4: charge.last4,
+      ship_lines: shipLines,
+      bill_lines: billLines,
       mailed,
     };
   } catch (error) {
@@ -143,20 +205,13 @@ function findBook(db, sku) {
     db
       .prepare(
         `
-        SELECT id, sku, title, author, edition, condition_grade, condition_notes,
-               price_cents, stock_count
+        SELECT id, sku, title, author, price_cents, stock_count
         FROM books
         WHERE sku = ?
       `,
       )
       .get(sku) || null
   );
-}
-
-function cleanName(value) {
-  const name = String(value ?? "").replace(/\s+/g, " ").trim();
-  if (!name || name.length > 80) return null;
-  return name;
 }
 
 function transaction(db) {

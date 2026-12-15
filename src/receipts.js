@@ -16,7 +16,8 @@ function receiptRow(db, id) {
       SELECT
         id, sale_id, store_name, store_lines, staff_name,
         subtotal_cents, tax_cents, total_cents, payment_method,
-        tendered_cents, change_due_cents, card_last4, completed_at
+        tendered_cents, change_due_cents, card_last4, completed_at,
+        shipping_cents, shipping_method, ship_to, bill_to
       FROM receipts
       WHERE id = ?
     `,
@@ -74,6 +75,17 @@ export function receiptText(receipt) {
     receipt.payment_method === "cash"
       ? [`Payment: Cash`, `Tendered: ${money(receipt.tendered_cents)}`, `Change: ${money(receipt.change_due_cents)}`]
       : [`Payment: Card ending ${receipt.card_last4}`];
+  const shipping = Number(receipt.shipping_cents) || 0;
+  const merchandise = shipping ? receipt.subtotal_cents - shipping : receipt.subtotal_cents;
+  const amounts = [
+    `Subtotal: ${money(merchandise)}`,
+    ...(shipping ? [`Shipping (${receipt.shipping_method}): ${money(shipping)}`] : []),
+    `Tax: ${money(receipt.tax_cents)}`,
+    `Total: ${money(receipt.total_cents)}`,
+  ];
+  const destination = [];
+  if (receipt.ship_to) destination.push("", "Ship to:", ...String(receipt.ship_to).split("\n"));
+  if (receipt.bill_to) destination.push("", "Billed to:", ...String(receipt.bill_to).split("\n"));
   return [
     receipt.store_name,
     ...String(receipt.store_lines).split("\n"),
@@ -85,10 +97,9 @@ export function receiptText(receipt) {
     "",
     lines,
     "",
-    `Subtotal: ${money(receipt.subtotal_cents)}`,
-    `Tax: ${money(receipt.tax_cents)}`,
-    `Total: ${money(receipt.total_cents)}`,
+    ...amounts,
     ...payment,
+    ...destination,
   ].join("\n");
 }
 
