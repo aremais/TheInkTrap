@@ -92,6 +92,8 @@ test("a copy on the shelf can be added to the cart, and checkout asks for the bu
     assert.match(page, /name="card_name"/);
     assert.match(page, /name="bill_line1"/);
     assert.match(page, /name="ship_line1"/);
+    assert.match(page, /Same as above address/);
+    assert.match(page, /name="ship_same"/);
     assert.match(page, /name="shipping_method"/);
     assert.match(page, /Media Mail/);
     assert.match(page, /\$4\.99/);

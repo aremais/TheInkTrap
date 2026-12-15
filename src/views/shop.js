@@ -666,9 +666,9 @@ export function renderCheckout({ items = [], error = "", values = {}, cartCount 
               <legend>Shipping</legend>
               <label class="same-ship">
                 <input type="checkbox" name="ship_same" value="1"${same ? " checked" : ""} />
-                Ship to this address
+                Same as above address
               </label>
-              <div class="address-grid">
+              <div class="address-grid" id="ship-address">
                 ${textField("Street", "ship_line1", values.ship_line1, { span: true, required: false, autocomplete: "shipping address-line1" })}
                 ${textField("Apartment, suite", "ship_line2", values.ship_line2, { span: true, required: false, autocomplete: "shipping address-line2" })}
                 ${textField("City", "ship_city", values.ship_city, { required: false, autocomplete: "shipping address-level2" })}
@@ -707,6 +707,7 @@ export function renderCheckout({ items = [], error = "", values = {}, cartCount 
           </aside>
         </form>
         ${shippingScript(quote.subtotal, quote.tax)}
+        ${sameAddressScript()}
       </div>`,
   });
 }
@@ -807,6 +808,56 @@ function tally(quote) {
       <div><dt>Tax</dt><dd>${escapeHtml(money(quote.tax))}</dd></div>
       <div><dt>Total</dt><dd id="total-amt">${escapeHtml(money(quote.total))}</dd></div>
     </dl>`;
+}
+
+function sameAddressScript() {
+  return `<script>
+    (function () {
+      const box = document.querySelector('input[name="ship_same"]');
+      const grid = document.getElementById("ship-address");
+      const pairs = [
+        ["bill_line1", "ship_line1"],
+        ["bill_line2", "ship_line2"],
+        ["bill_city", "ship_city"],
+        ["bill_region", "ship_region"],
+        ["bill_postal", "ship_postal"],
+        ["bill_country", "ship_country"],
+      ];
+      if (!box || !grid) return;
+      const fields = pairs.map(([from, to]) => ({
+        source: document.querySelector('[name="' + from + '"]'),
+        target: document.querySelector('[name="' + to + '"]'),
+      }));
+      function copy() {
+        fields.forEach(({ source, target }) => {
+          if (source && target) target.value = source.value;
+        });
+      }
+      function lock(on) {
+        grid.classList.toggle("is-locked", on);
+        fields.forEach(({ target }) => {
+          if (!target) return;
+          if (target.tagName === "SELECT") target.disabled = on;
+          else target.readOnly = on;
+        });
+      }
+      function apply() {
+        if (box.checked) copy();
+        lock(box.checked);
+      }
+      box.addEventListener("change", apply);
+      fields.forEach(({ source }) => {
+        if (!source) return;
+        source.addEventListener("input", () => {
+          if (box.checked) copy();
+        });
+        source.addEventListener("change", () => {
+          if (box.checked) copy();
+        });
+      });
+      apply();
+    }());
+  </script>`;
 }
 
 function shippingScript(subtotal, tax) {

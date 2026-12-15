@@ -1990,6 +1990,11 @@ button.text-button {
   accent-color: var(--magenta);
 }
 
+.address-grid.is-locked input,
+.address-grid.is-locked select {
+  opacity: 0.72;
+}
+
 .hold select {
   width: 100%;
   background: transparent;
