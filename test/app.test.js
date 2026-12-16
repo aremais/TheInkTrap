@@ -45,6 +45,53 @@ test("migrations apply once and record the scaffold", () => {
   }
 });
 
+test("hold pickup date migration keeps holds that already have emails", () => {
+  const dir = path.join(import.meta.dirname, "..", "migrations");
+  const db = openDatabase(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        id TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `);
+    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
+      if (file >= "013_") break;
+      db.exec(fs.readFileSync(path.join(dir, file), "utf8"));
+      db.prepare("INSERT INTO schema_migrations (id) VALUES (?)").run(file);
+    }
+
+    const bookId = db.prepare("SELECT id FROM books WHERE sku = 'IT-1001'").get().id;
+    const holdId = Number(
+      db
+        .prepare(
+          "INSERT INTO holds (book_id, customer_name, email, pickup) VALUES (?, 'Ada Reader', 'ada@example.com', 'Tomorrow')",
+        )
+        .run(bookId).lastInsertRowid,
+    );
+    db.prepare(
+      `INSERT INTO hold_emails (
+        hold_id, kind, to_email, subject, body, status, provider, provider_id
+      ) VALUES (?, 'Order Confirmed', 'ada@example.com', 'Order confirmed', 'Held.', 'sent', 'sandbox', 'msg_sandbox_test')`,
+    ).run(holdId);
+
+    migrate(db);
+
+    const hold = db.prepare("SELECT pickup FROM holds WHERE id = ?").get(holdId);
+    assert.match(hold.pickup, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(
+      db.prepare("SELECT count(*) AS n FROM hold_emails WHERE hold_id = ?").get(holdId).n,
+      1,
+    );
+    assert.equal(
+      db.prepare("SELECT id FROM schema_migrations WHERE id = '013_hold_pickup_dates.sql'").get()?.id,
+      "013_hold_pickup_dates.sql",
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("home page and health check report a connected database", async () => {
   const db = openDatabase(":memory:");
   migrate(db);

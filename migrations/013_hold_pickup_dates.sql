@@ -1,6 +1,8 @@
 -- Hold pickup is Today or a calendar date (YYYY-MM-DD), not Tomorrow / This week.
+-- Rebuild holds and hold_emails together so foreign keys stay valid.
 
-PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS hold_emails_new;
+DROP TABLE IF EXISTS holds_new;
 
 CREATE TABLE holds_new (
   id INTEGER PRIMARY KEY,
@@ -51,10 +53,35 @@ SELECT
   picked_up_at
 FROM holds;
 
+CREATE TABLE hold_emails_new (
+  id INTEGER PRIMARY KEY,
+  hold_id INTEGER NOT NULL REFERENCES holds_new (id) ON DELETE RESTRICT,
+  kind TEXT NOT NULL CHECK (kind IN ('Order Confirmed', 'Ready for Pickup')),
+  to_email TEXT NOT NULL CHECK (length(trim(to_email)) > 0),
+  subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+  body TEXT NOT NULL CHECK (length(trim(body)) > 0),
+  status TEXT NOT NULL CHECK (status IN ('sent', 'failed')),
+  provider TEXT,
+  provider_id TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (status != 'sent' OR provider_id IS NOT NULL),
+  CHECK (status != 'failed' OR (error IS NOT NULL AND length(trim(error)) > 0))
+);
+
+INSERT INTO hold_emails_new (
+  id, hold_id, kind, to_email, subject, body, status, provider, provider_id, error, created_at
+)
+SELECT
+  id, hold_id, kind, to_email, subject, body, status, provider, provider_id, error, created_at
+FROM hold_emails;
+
+DROP TABLE hold_emails;
 DROP TABLE holds;
+
 ALTER TABLE holds_new RENAME TO holds;
+ALTER TABLE hold_emails_new RENAME TO hold_emails;
 
 CREATE INDEX holds_book_id ON holds (book_id);
 CREATE INDEX holds_status ON holds (status);
-
-PRAGMA foreign_keys = ON;
+CREATE INDEX hold_emails_hold_id ON hold_emails (hold_id);
