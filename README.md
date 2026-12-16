@@ -20,7 +20,7 @@ npm test
 npm start
 ```
 
-Open http://127.0.0.1:3000
+Site link: http://theinktrap.net/
 
 The home page is the public shop. It reads the same books, stock, and prices as the staff catalog. Staff sign-in is at `/staff`. A session is required for the catalog API and every later staff screen. `GET /health` stays open so the deploy check can reach it, and returns `{"ok":true,"database":"connected","app":"the-ink-trap"}` when migrations have run.
 
