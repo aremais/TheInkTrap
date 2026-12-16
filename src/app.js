@@ -51,7 +51,7 @@ export function createApp(db) {
     res.set("Cache-Control", "no-store").type("html").send(renderReceiptPage(receipt));
   });
 
-  app.get("/staff/purchase-orders/:id", requireStaff, (req, res) => {
+  app.get("/staff/purchase-orders/:id", requireStaff, requireManager, (req, res) => {
     const order = findPurchaseOrder(db, req.params.id);
     if (!order) {
       return res
@@ -75,9 +75,9 @@ export function createApp(db) {
   app.use(createShopRouter(db));
 
   app.use("/api", requireStaff);
-  app.use("/api/books", createCatalogRouter(db));
-  app.use("/api/suppliers", createSupplierRouter(db));
-  app.use("/api/purchase-orders", createPurchaseOrderRouter(db));
+  app.use("/api/books", requireManager, createCatalogRouter(db));
+  app.use("/api/suppliers", requireManager, createSupplierRouter(db));
+  app.use("/api/purchase-orders", requireManager, createPurchaseOrderRouter(db));
   app.use("/api/search", createSearchRouter(db));
   app.use("/api/sales", createSalesRouter(db));
   app.use("/api/holds", createHoldRouter(db));

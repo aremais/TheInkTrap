@@ -69,7 +69,7 @@ test("a manager downloads the template and the logbook sample", async () => {
 
     const refused = await send(url, cashier, "/api/import/template");
     assert.equal(refused.status, 403);
-    assert.deepEqual(await refused.json(), { error: "Only a manager can import the logbook." });
+    assert.deepEqual(await refused.json(), { error: "Only a manager can do that." });
     assert.equal((await send(url, cashier, "/api/import/sample")).status, 403);
 
     const template = await send(url, manager, "/api/import/template");

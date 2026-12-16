@@ -126,7 +126,11 @@ test("a card receipt shows the last four digits and no cash tender", async () =>
     await json(url, manager, "/api/sales/open/items", "POST", { sku: "IT-1002" });
     const paid = await json(url, manager, "/api/sales/open/pay", "POST", {
       method: "card",
+      card_name: "Ada Reader",
       card_number: TEST_CARD_NUMBER,
+      exp_month: "12",
+      exp_year: String(new Date().getFullYear() + 1),
+      cvc: "123",
     });
     const sale = await paid.json();
     assert.equal(paid.status, 200);

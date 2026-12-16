@@ -55,14 +55,32 @@ test("staff search matches a partial title, author, or SKU and shows stock", asy
     assert.match(html, /id="search-q"/);
     assert.match(html, /id="sale-sku"/);
     assert.match(html, /id="sale-lines"/);
+    assert.match(html, /id="pay-chooser"/);
+    assert.match(html, /data-pay-method="cash"/);
+    assert.match(html, /data-pay-method="card"/);
+    assert.match(html, /data-pay-method="gift"/);
     assert.match(html, /id="cash-tendered"/);
+    assert.match(html, /id="card-name"/);
     assert.match(html, /id="card-number"/);
+    assert.match(html, /id="card-exp-month"/);
+    assert.match(html, /id="card-exp-year"/);
+    assert.match(html, /id="card-cvc"/);
+    assert.match(html, /id="gift-number"/);
     assert.match(html, /id="stock-lines"/);
     assert.doesNotMatch(html, /id="import-file"/);
-    assert.match(html, /Manager only/);
+    assert.doesNotMatch(html, /id="catalog-form"/);
+    assert.doesNotMatch(html, /id="supplier-form"/);
+    assert.doesNotMatch(html, /id="po-start"/);
+    assert.doesNotMatch(html, /id="recv-form"/);
+    assert.doesNotMatch(html, /id="eod-form"/);
+    assert.doesNotMatch(html, /End of day/);
 
     const managerDesk = await send(url, manager, "/staff");
-    assert.match(await managerDesk.text(), /id="import-file"/);
+    const managerHtml = await managerDesk.text();
+    assert.match(managerHtml, /id="import-file"/);
+    assert.match(managerHtml, /id="catalog-form"/);
+    assert.match(managerHtml, /id="supplier-form"/);
+    assert.match(managerHtml, /id="eod-form"/);
 
     const blank = await send(url, cashier, "/api/search?q=%20");
     assert.deepEqual(await blank.json(), []);

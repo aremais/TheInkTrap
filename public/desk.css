@@ -137,6 +137,25 @@ h2 {
   margin-top: 10px;
 }
 
+.pay-chooser {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pay-chooser .pay-choice {
+  width: 100%;
+}
+
+.pay-panel {
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .pay-chooser { grid-template-columns: 1fr; }
+}
+
 a.button {
   display: inline-block;
   width: auto;

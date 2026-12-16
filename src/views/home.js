@@ -100,13 +100,6 @@ function searchScreen(staff) {
 
 function importScreen(staff) {
   if (!staff) return locked("Import", "CSV template, then validate and save. Manager only.");
-  if (staff.role !== "manager") {
-    return frame(
-      "Import",
-      `<p>CSV template, then validate and save.</p><p class="mark">Manager only</p>`,
-      { live: true },
-    );
-  }
   return frame(
     "Import",
     `<p>Download the template or the logbook sample, then upload the CSV. Valid rows are saved. Rejected rows stay out of the catalog and are written to an error report.</p>
@@ -141,23 +134,67 @@ function saleScreen(staff) {
   );
 }
 
+function cardMonthOptions() {
+  const current = String(new Date().getMonth() + 1).padStart(2, "0");
+  return Array.from({ length: 12 }, (_, index) => {
+    const value = String(index + 1).padStart(2, "0");
+    return `<option value="${value}"${value === current ? " selected" : ""}>${value}</option>`;
+  }).join("");
+}
+
+function cardYearOptions() {
+  const start = new Date().getFullYear();
+  return Array.from({ length: 12 }, (_, index) => {
+    const value = String(start + index);
+    return `<option value="${value}"${index === 0 ? " selected" : ""}>${value}</option>`;
+  }).join("");
+}
+
 function paymentScreen(staff) {
   if (!staff) return locked("Payment", "Cash with change due, or card.");
   return frame(
     "Payment",
-    `<p>Cash shows the change due. Card uses the sandbox test card. Confirming saves the sale and its lines.</p>
-     <form id="cash-form" class="tool-form">
-       <div class="search-row">
-         <label>Cash tendered ($) <input id="cash-tendered" inputmode="decimal" placeholder="20.00" /></label>
-         <button type="submit">Take cash</button>
-       </div>
-     </form>
-     <form id="card-form" class="tool-form">
-       <div class="search-row">
-         <label>Card number <input id="card-number" inputmode="numeric" autocomplete="off" maxlength="23" placeholder="4242 4242 4242 4242" /></label>
+    `<p>Choose how the customer is paying, then enter that tender.</p>
+     <div id="pay-chooser" class="pay-chooser" role="group" aria-label="Payment method">
+       <button type="button" class="pay-choice" data-pay-method="cash">Cash</button>
+       <button type="button" class="pay-choice" data-pay-method="card">Credit / Debit</button>
+       <button type="button" class="pay-choice" data-pay-method="gift">Gift Card</button>
+     </div>
+     <div id="pay-panel-cash" class="pay-panel" hidden>
+       <p class="quiet"><button type="button" class="mini-btn" data-pay-back>Change method</button></p>
+       <form id="cash-form" class="tool-form">
+         <div class="search-row">
+           <label>Cash tendered ($) <input id="cash-tendered" inputmode="decimal" placeholder="20.00" /></label>
+           <button type="submit">Take cash</button>
+         </div>
+       </form>
+     </div>
+     <div id="pay-panel-card" class="pay-panel" hidden>
+       <p class="quiet"><button type="button" class="mini-btn" data-pay-back>Change method</button></p>
+       <form id="card-form" class="tool-form">
+         <div class="grid-2">
+           <label>Full name <input id="card-name" autocomplete="cc-name" maxlength="80" required /></label>
+           <label>Card number <input id="card-number" inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="4242 4242 4242 4242" required /></label>
+           <label>Expiration month
+             <select id="card-exp-month" autocomplete="cc-exp-month" required>${cardMonthOptions()}</select>
+           </label>
+           <label>Expiration year
+             <select id="card-exp-year" autocomplete="cc-exp-year" required>${cardYearOptions()}</select>
+           </label>
+           <label>CVV <input id="card-cvc" inputmode="numeric" autocomplete="cc-csc" maxlength="3" required /></label>
+         </div>
          <button type="submit">Charge card</button>
-       </div>
-     </form>
+         <p class="quiet">Sandbox Visa: 4242 4242 4242 4242. Any future expiration and any 3-digit CVV. The card number and CVV are not stored.</p>
+       </form>
+     </div>
+     <div id="pay-panel-gift" class="pay-panel" hidden>
+       <p class="quiet"><button type="button" class="mini-btn" data-pay-back>Change method</button></p>
+       <form id="gift-form" class="tool-form">
+         <label>Gift card number <input id="gift-number" inputmode="numeric" maxlength="24" placeholder="Gift card number" required /></label>
+         <button type="submit">Apply gift card</button>
+         <p class="quiet">Gift cards are not accepted on this register yet.</p>
+       </form>
+     </div>
      <p id="pay-msg" class="form-error" role="status"></p>`,
     { live: true, wide: true },
   );
@@ -289,13 +326,6 @@ function receiptScreen(staff) {
 
 function endOfDayScreen(staff) {
   if (!staff) return locked("End of day", "Daily sales totals. Manager only.");
-  if (staff.role !== "manager") {
-    return frame(
-      "End of day",
-      `<p>Completed sales for a chosen date: how many, the revenue, and the cash versus card split.</p><p class="mark">Manager only</p>`,
-      { live: true },
-    );
-  }
   return frame(
     "End of day",
     `<p>Choose a date. The totals count completed sales: how many, the revenue, and the cash versus card split.</p>
@@ -328,8 +358,38 @@ function pickupScreen(staff) {
   );
 }
 
+function cashierFrames(staff) {
+  return [
+    searchScreen(staff),
+    saleScreen(staff),
+    paymentScreen(staff),
+    pickupScreen(staff),
+    receiptScreen(staff),
+    stockScreen(staff),
+  ].join("");
+}
+
+function managerFrames(staff) {
+  return [
+    catalogScreen(staff),
+    searchScreen(staff),
+    importScreen(staff),
+    saleScreen(staff),
+    paymentScreen(staff),
+    pickupScreen(staff),
+    receiptScreen(staff),
+    stockScreen(staff),
+    supplierScreen(staff),
+    purchaseOrderScreen(staff),
+    receivingScreen(staff),
+    endOfDayScreen(staff),
+  ].join("");
+}
+
 function laterFrames(staff) {
-  return [catalogScreen(staff), searchScreen(staff), importScreen(staff), saleScreen(staff), paymentScreen(staff), pickupScreen(staff), receiptScreen(staff), stockScreen(staff), supplierScreen(staff), purchaseOrderScreen(staff), receivingScreen(staff), endOfDayScreen(staff)].join("");
+  if (!staff) return managerFrames(staff);
+  if (staff.role === "manager") return managerFrames(staff);
+  return cashierFrames(staff);
 }
 
 function staffScript() {
@@ -363,18 +423,8 @@ function staffScript() {
         return "$" + (Number(cents) / 100).toFixed(2);
       }
 
-      function resetForm() {
-        form.reset();
-        document.getElementById("book-id").value = "";
-        document.getElementById("stock-on-hand").hidden = true;
-        document.getElementById("stock-on-hand").textContent = "";
-        submitBtn.textContent = "Add Book";
-        cancelBtn.hidden = true;
-      }
-
-      cancelBtn.addEventListener("click", resetForm);
-
       async function loadBooks() {
+        if (!form) return;
         const res = await fetch("/api/books");
         if (!res.ok) return;
         const books = await res.json();
@@ -420,22 +470,35 @@ function staffScript() {
         });
       }
 
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const id = document.getElementById("book-id").value;
-        const payload = Object.fromEntries(new FormData(form).entries());
-        const res = await fetch(id ? "/api/books/" + id : "/api/books", {
-          method: id ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        msgEl.textContent = data.message || data.error || "";
-        if (res.ok) {
-          resetForm();
-          loadBooks();
+      if (form) {
+        function resetForm() {
+          form.reset();
+          document.getElementById("book-id").value = "";
+          document.getElementById("stock-on-hand").hidden = true;
+          document.getElementById("stock-on-hand").textContent = "";
+          submitBtn.textContent = "Add Book";
+          cancelBtn.hidden = true;
         }
-      });
+
+        cancelBtn.addEventListener("click", resetForm);
+
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const id = document.getElementById("book-id").value;
+          const payload = Object.fromEntries(new FormData(form).entries());
+          const res = await fetch(id ? "/api/books/" + id : "/api/books", {
+            method: id ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          msgEl.textContent = data.message || data.error || "";
+          if (res.ok) {
+            resetForm();
+            loadBooks();
+          }
+        });
+      }
 
       function renderSale(sale) {
         const lines = sale.lines || [];
@@ -529,6 +592,32 @@ function staffScript() {
         input.value = "";
       });
 
+      const payChooser = document.getElementById("pay-chooser");
+      const payPanels = {
+        cash: document.getElementById("pay-panel-cash"),
+        card: document.getElementById("pay-panel-card"),
+        gift: document.getElementById("pay-panel-gift"),
+      };
+
+      function showPayMethod(method) {
+        payChooser.hidden = Boolean(method);
+        Object.entries(payPanels).forEach(([key, panel]) => {
+          if (!panel) return;
+          panel.hidden = key !== method;
+        });
+        if (!method) payMsg.textContent = "";
+      }
+
+      payChooser.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-pay-method]");
+        if (!btn) return;
+        showPayMethod(btn.dataset.payMethod);
+      });
+
+      document.querySelectorAll("[data-pay-back]").forEach((btn) => {
+        btn.addEventListener("click", () => showPayMethod(null));
+      });
+
       async function takePayment(body) {
         const res = await fetch("/api/sales/open/pay", {
           method: "POST",
@@ -546,7 +635,12 @@ function staffScript() {
           payMsg.innerHTML = "Sale saved. Card ending " + esc(data.card_last4) + '. <a href="/staff/receipts/' + esc(data.receipt_id) + '" target="_blank">Print receipt</a>.';
         }
         document.getElementById("cash-tendered").value = "";
+        document.getElementById("card-name").value = "";
         document.getElementById("card-number").value = "";
+        document.getElementById("card-cvc").value = "";
+        const giftNumber = document.getElementById("gift-number");
+        if (giftNumber) giftNumber.value = "";
+        showPayMethod(null);
         renderStock(data);
         loadSale();
         loadBooks();
@@ -565,9 +659,21 @@ function staffScript() {
         event.preventDefault();
         takePayment({
           method: "card",
+          card_name: document.getElementById("card-name").value,
           card_number: document.getElementById("card-number").value,
+          exp_month: document.getElementById("card-exp-month").value,
+          exp_year: document.getElementById("card-exp-year").value,
+          cvc: document.getElementById("card-cvc").value,
         });
       });
+
+      const giftForm = document.getElementById("gift-form");
+      if (giftForm) {
+        giftForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          payMsg.textContent = "Gift cards are not accepted on this register yet.";
+        });
+      }
 
       if (importForm) {
         importForm.addEventListener("submit", async (event) => {
@@ -615,7 +721,22 @@ function staffScript() {
       const supplierMsg = document.getElementById("supplier-msg");
       const supplierSubmit = document.getElementById("supplier-submit");
       const supplierCancel = document.getElementById("supplier-cancel");
+      const poMsg = document.getElementById("po-msg");
+      const poOrders = document.getElementById("po-orders");
+      const poDetail = document.getElementById("po-detail");
+      const poLines = document.getElementById("po-lines");
+      const poSuggestions = document.getElementById("po-suggestions");
+      const poSupplier = document.getElementById("po-supplier");
+      const poLineForm = document.getElementById("po-line-form");
+      const recvMsg = document.getElementById("recv-msg");
+      const recvForm = document.getElementById("recv-form");
+      const recvSelect = document.getElementById("recv-order");
+      const recvLines = document.getElementById("recv-lines");
+      const recvConfirm = document.getElementById("recv-confirm");
+      const recvFlags = document.getElementById("recv-flags");
+      let currentOrder = null;
 
+      if (supplierForm) {
       function kindLabel(kind) {
         if (kind === "publisher") return "Publisher";
         if (kind === "manufacturer") return "Manufacturer";
@@ -705,14 +826,6 @@ function staffScript() {
         loadSuppliers();
       });
 
-      const poMsg = document.getElementById("po-msg");
-      const poOrders = document.getElementById("po-orders");
-      const poDetail = document.getElementById("po-detail");
-      const poLines = document.getElementById("po-lines");
-      const poSuggestions = document.getElementById("po-suggestions");
-      const poSupplier = document.getElementById("po-supplier");
-      const poLineForm = document.getElementById("po-line-form");
-      let currentOrder = null;
 
       function stockWords(count) {
         if (count <= 0) return "out of stock";
@@ -885,13 +998,6 @@ function staffScript() {
         addPoLine(btn.dataset.poSuggest, 1);
       });
 
-      const recvMsg = document.getElementById("recv-msg");
-      const recvForm = document.getElementById("recv-form");
-      const recvSelect = document.getElementById("recv-order");
-      const recvLines = document.getElementById("recv-lines");
-      const recvConfirm = document.getElementById("recv-confirm");
-      const recvFlags = document.getElementById("recv-flags");
-
       function receiptInputsBlank() {
         return Array.from(recvLines.querySelectorAll("[data-recv-line]")).every((input) => input.value.trim() === "");
       }
@@ -987,6 +1093,12 @@ function staffScript() {
         loadBooks();
         loadSuggestions();
       });
+
+      loadSuppliers();
+      loadPoSuppliers();
+      loadOrders();
+      loadSuggestions();
+      }
 
       const receiptMsg = document.getElementById("receipt-msg");
       const receiptList = document.getElementById("receipt-list");
@@ -1126,10 +1238,6 @@ function staffScript() {
       loadBooks();
       loadSale();
       loadHolds();
-      loadSuppliers();
-      loadPoSuppliers();
-      loadOrders();
-      loadSuggestions();
       loadReceipts();
       fetch("/api/sales/latest").then(async (res) => {
         if (res.ok) renderStock(await res.json());
@@ -1143,7 +1251,7 @@ export function renderHome({ status, staff = null, error = "", username = "" }) 
     ? "Database unavailable. The app process is up, and the database file did not respond."
     : staff
       ? `${escapeHtml(staff.name)}. Signed in as ${escapeHtml(staff.username)}.`
-      : "Database connected. Sign in to open the catalog and sales.";
+      : "Database connected. Sign in to open the desk.";
 
   const signFrame = !connected
     ? frame("Database", `<p>${escapeHtml(session)}</p>`, { live: true })

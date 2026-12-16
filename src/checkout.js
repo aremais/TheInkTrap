@@ -69,20 +69,14 @@ export function parseCheckout(body) {
   const method = SHIPPING_METHODS.find((item) => item.id === values.shipping_method);
   if (!method) return fail("Choose a shipping method.");
 
-  const cardName = person(values.card_name);
-  if (!cardName) return fail("Enter the name on the card.");
-  const cardNumber = String(source.card_number ?? "").trim();
-  if (!cardNumber) return fail("Enter the card number.");
-  const expiry = readExpiry(values.exp_month, values.exp_year);
-  if (!expiry) return fail("Enter an expiration date that has not passed.");
-  const cvc = String(source.cvc ?? "").trim();
-  if (!/^\d{3}$/.test(cvc)) return fail("Enter the 3-digit security code.");
+  const card = parseCardFields(source);
+  if (!card.ok) return fail(card.error);
 
   values.name = name;
   values.phone = phone;
-  values.card_name = cardName;
-  values.exp_month = String(expiry.month).padStart(2, "0");
-  values.exp_year = String(expiry.year);
+  values.card_name = card.card.name;
+  values.exp_month = String(card.card.expMonth).padStart(2, "0");
+  values.exp_year = String(card.card.expYear);
 
   return {
     ok: true,
@@ -95,6 +89,22 @@ export function parseCheckout(body) {
       shippingAddress,
       method,
     },
+    card: card.card,
+  };
+}
+
+export function parseCardFields(source) {
+  const body = source ?? {};
+  const cardName = person(clip(body.card_name, 80));
+  if (!cardName) return { ok: false, error: "Enter the name on the card." };
+  const cardNumber = String(body.card_number ?? "").trim();
+  if (!cardNumber) return { ok: false, error: "Enter the card number." };
+  const expiry = readExpiry(digits(body.exp_month).slice(0, 2), digits(body.exp_year).slice(0, 4));
+  if (!expiry) return { ok: false, error: "Enter an expiration date that has not passed." };
+  const cvc = String(body.cvc ?? "").trim();
+  if (!/^\d{3}$/.test(cvc)) return { ok: false, error: "Enter the 3-digit security code." };
+  return {
+    ok: true,
     card: {
       name: cardName,
       number: cardNumber,

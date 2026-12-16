@@ -70,8 +70,7 @@ test("end of day stays closed until a manager signs in", async () => {
     assert.equal(exportRefused.status, 403);
 
     const cashierPage = await (await send(url, cashier, "/staff")).text();
-    assert.match(cashierPage, /End of day/);
-    assert.match(cashierPage, /Manager only/);
+    assert.equal(cashierPage.includes("End of day"), false);
     assert.equal(cashierPage.includes('id="eod-form"'), false);
 
     const manager = await session(url, DEMO_STAFF[0]);

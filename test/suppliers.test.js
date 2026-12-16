@@ -21,8 +21,8 @@ async function listeningServer() {
   const db = openDatabase(":memory:");
   migrate(db);
   db.prepare(
-    "INSERT INTO staff (name, username, role, password_hash) VALUES (?, ?, 'cashier', ?)",
-  ).run("Floor Clerk", clerk.username, hashPassword(clerk.password));
+    "INSERT INTO staff (name, username, role, password_hash) VALUES (?, ?, 'manager', ?)",
+  ).run("Floor Manager", clerk.username, hashPassword(clerk.password));
   const app = createApp(db);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");

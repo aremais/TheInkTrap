@@ -1,5 +1,6 @@
 import express from "express";
 import { toCents } from "./catalog.js";
+import { parseCardFields } from "./checkout.js";
 import { chargeTestCard } from "./payments.js";
 import { saveReceipt } from "./receipts.js";
 
@@ -163,9 +164,14 @@ export function createSalesRouter(db) {
         tenderedCents = tendered;
         changeDue = tendered - total;
       } else {
+        const card = parseCardFields(body);
+        if (!card.ok) {
+          tx.rollback();
+          return res.status(400).json({ error: card.error });
+        }
         try {
           const charge = chargeTestCard({
-            cardNumber: body.card_number,
+            cardNumber: card.card.number,
             amountCents: total,
           });
           paymentId = charge.id;
