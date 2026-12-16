@@ -31,8 +31,6 @@ Startup creates two staff accounts when those usernames are missing. Passwords a
 | manager | inktrap-manager | Manager |
 | cashier | inktrap-cashier | Cashier |
 
-`PORT`, `HOST`, and `DB_PATH` override the defaults (`3000`, `127.0.0.1`, and `data/bookstore.sqlite`).
-
 The tables are staff, books, sales, sale items, receipts, suppliers, purchase orders, and holds. Prices are integer cents. The diagram and the rules are in `docs/schema.md`. Migrations load 50 sample titles.
 
 Signed-in staff keep the supplier directory on `/staff`. A record is a publisher, a manufacturer, or a supplier, with a contact name, email, phone, and address. Search matches part of a name, a contact, an email, a phone, or an address. A supplier that already has a purchase order cannot be deleted.
