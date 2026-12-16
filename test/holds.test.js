@@ -4,6 +4,11 @@ import test from "node:test";
 import { DEMO_STAFF, ensureDemoStaff } from "../src/auth.js";
 import { createApp } from "../src/app.js";
 import { migrate, openDatabase } from "../src/db.js";
+import { addDaysYmd, localYmd } from "../src/holds.js";
+
+function laterDate(days = 3) {
+  return addDaysYmd(localYmd(), days);
+}
 
 async function listeningServer() {
   const db = openDatabase(":memory:");
@@ -53,8 +58,11 @@ test("a copy on the shelf offers a hold, and the queue waits for staff", async (
     assert.match(copy, /name="name"/);
     assert.match(copy, /name="email"/);
     assert.match(copy, /Today/);
-    assert.match(copy, /Tomorrow/);
-    assert.match(copy, /This week/);
+    assert.match(copy, /Later date/);
+    assert.match(copy, /type="date"/);
+    assert.match(copy, /name="pickup_when"/);
+    assert.doesNotMatch(copy, /Tomorrow/);
+    assert.doesNotMatch(copy, /This week/);
 
     const gone = await (await fetch(`${url}/books/IT-1050`)).text();
     assert.equal(gone.includes("Reserve this copy"), false);
@@ -97,15 +105,20 @@ test("submitting a hold reserves that copy, and a refused email stays on the ord
     assert.equal(mail.status, "sent");
     assert.match(mail.provider_id, /^msg_sandbox_/);
 
+    const later = laterDate(5);
     const bounced = await postHold(url, {
       sku: "IT-1001",
       name: "Casey Reader",
       email: "bounce@example.com",
-      pickup: "Tomorrow",
+      pickup_when: "later",
+      pickup_date: later,
     });
     assert.equal(bounced.status, 201);
-    assert.match(await bounced.text(), /This copy is still held/);
+    const bouncedPage = await bounced.text();
+    assert.match(bouncedPage, /This copy is still held/);
+    assert.match(bouncedPage, new RegExp(`reserved for pickup on`));
     assert.equal(stock(db, "IT-1001"), 0);
+    assert.equal(db.prepare("SELECT pickup FROM holds WHERE email = 'bounce@example.com'").get().pickup, later);
     const failure = db
       .prepare("SELECT status, error FROM hold_emails WHERE to_email = 'bounce@example.com'")
       .get();
@@ -116,7 +129,8 @@ test("submitting a hold reserves that copy, and a refused email stays on the ord
       sku: "IT-1001",
       name: "Late Reader",
       email: "late@example.com",
-      pickup: "This week",
+      pickup_when: "later",
+      pickup_date: laterDate(2),
     });
     assert.equal(late.status, 409);
     assert.match(await late.text(), /That copy is out of stock/);
@@ -146,7 +160,16 @@ test("submitting a hold reserves that copy, and a refused email stays on the ord
       pickup: "Friday",
     });
     assert.equal(badDay.status, 400);
-    assert.match(await badDay.text(), /Choose today, tomorrow, or this week/);
+    assert.match(await badDay.text(), /Choose today or a later pickup date/);
+    const past = await postHold(url, {
+      sku: "IT-1009",
+      name: "Ada Reader",
+      email: "ada@example.com",
+      pickup_when: "later",
+      pickup_date: localYmd(),
+    });
+    assert.equal(past.status, 400);
+    assert.match(await past.text(), /Choose a pickup date after today/);
     assert.equal(stock(db, "IT-1009"), before);
 
     const missing = await postHold(url, {
@@ -178,7 +201,8 @@ test("staff mark a hold ready, open it on the register, and payment takes that c
       sku: "IT-1001",
       name: "Sam Reader",
       email: "sam@example.com",
-      pickup: "This week",
+      pickup_when: "later",
+      pickup_date: laterDate(7),
     });
     assert.equal(placed.status, 201);
     assert.equal(stock(db, "IT-1001"), 1);

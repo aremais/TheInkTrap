@@ -4,19 +4,70 @@ import { saleDocument, taxOn } from "./sales.js";
 import { STORE } from "./store.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const HOLD_PICKUP_DAYS = 30;
 
-export const PICKUP_CHOICES = ["Today", "Tomorrow", "This week"];
+export function localYmd(when = new Date()) {
+  const year = when.getFullYear();
+  const month = String(when.getMonth() + 1).padStart(2, "0");
+  const day = String(when.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function addDaysYmd(ymd, days) {
+  const [year, month, day] = ymd.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return localYmd(date);
+}
+
+export function parsePickup(body, when = new Date()) {
+  const source = body ?? {};
+  const choice = String(source.pickup_when ?? source.when ?? "").trim().toLowerCase();
+  let pickup = String(source.pickup ?? "").trim();
+  if (choice === "today") pickup = "Today";
+  if (choice === "later" || choice === "date") {
+    pickup = String(source.pickup_date ?? source.pickup ?? "").trim();
+  }
+  if (pickup === "Today") return { ok: true, pickup: "Today" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pickup)) {
+    return { ok: false, pickup: pickup || "Today", error: "Choose today or a later pickup date." };
+  }
+  const today = localYmd(when);
+  if (pickup <= today) {
+    return { ok: false, pickup, error: "Choose a pickup date after today." };
+  }
+  const limit = addDaysYmd(today, HOLD_PICKUP_DAYS);
+  if (pickup > limit) {
+    return {
+      ok: false,
+      pickup,
+      error: `Choose a pickup date within the next ${HOLD_PICKUP_DAYS} days.`,
+    };
+  }
+  return { ok: true, pickup };
+}
+
+export function formatPickupPhrase(pickup) {
+  if (pickup === "Today") return "today";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(pickup ?? ""));
+  if (!match) return String(pickup ?? "").toLowerCase();
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return `on ${date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`;
+}
 
 export function placeHold(db, body) {
   const sku = String(body.sku ?? "").trim();
   const book = sku ? findBook(db, sku) : null;
-  const pickup = String(body.pickup ?? "").trim();
+  const parsed = parsePickup(body);
+  const pickup = parsed.pickup;
   const email = String(body.email ?? "").trim();
   const name = cleanName(body.name);
   const values = {
     name: String(body.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80),
     email: email.slice(0, 120),
-    pickup: PICKUP_CHOICES.includes(pickup) ? pickup : "Today",
+    pickup,
+    pickup_when: pickup === "Today" ? "today" : "later",
+    pickup_date: pickup === "Today" ? "" : pickup,
   };
 
   if (!book) {
@@ -28,8 +79,8 @@ export function placeHold(db, body) {
   if (email.length > 120 || !EMAIL.test(email)) {
     return { ok: false, status: 400, book, values, error: "Please enter a valid email." };
   }
-  if (!PICKUP_CHOICES.includes(pickup)) {
-    return { ok: false, status: 400, book, values, error: "Choose today, tomorrow, or this week." };
+  if (!parsed.ok) {
+    return { ok: false, status: 400, book, values, error: parsed.error };
   }
 
   const tx = transaction(db);
@@ -227,7 +278,7 @@ function pickUp(db, id, staffId) {
 
 function sendHoldMail(db, hold, kind) {
   const subject = kind === "Order Confirmed" ? "Order confirmed" : "Ready for pickup";
-  const when = String(hold.pickup).toLowerCase();
+  const when = formatPickupPhrase(hold.pickup);
   const text =
     kind === "Order Confirmed"
       ? `${hold.customer_name},\n\nThe Ink Trap is holding ${hold.title} (${hold.sku}) for pickup ${when}.\n${STORE.lines.join("\n")}`

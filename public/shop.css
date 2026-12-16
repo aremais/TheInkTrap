@@ -1995,7 +1995,8 @@ button.text-button {
   opacity: 0.72;
 }
 
-.hold select {
+.hold select,
+.hold input[type="date"] {
   width: 100%;
   background: transparent;
   border: 0;
@@ -2005,6 +2006,19 @@ button.text-button {
   font-family: var(--sans);
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+
+.hold-pickup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hold-pickup legend {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .form-error {

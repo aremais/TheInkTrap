@@ -1,5 +1,11 @@
 import { quoteCart } from "../cart.js";
 import { COUNTRIES, SHIPPING_METHODS } from "../checkout.js";
+import {
+  HOLD_PICKUP_DAYS,
+  addDaysYmd,
+  formatPickupPhrase,
+  localYmd,
+} from "../holds.js";
 import { STORE } from "../store.js";
 
 const TONES = [
@@ -42,8 +48,6 @@ const SORTS = [
   { id: "price-desc", label: "Price, high" },
   { id: "title", label: "Title" },
 ];
-
-const PICKUP_CHOICES = ["Today", "Tomorrow", "This week"];
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -493,12 +497,18 @@ function addForm(book) {
 
 function holdForm(book, values = {}) {
   if (book.stock_count <= 0) return "";
-  const pickup = PICKUP_CHOICES.includes(values.pickup) ? values.pickup : "Today";
-  const options = PICKUP_CHOICES.map(
-    (choice) =>
-      `<option value="${escapeHtml(choice)}"${choice === pickup ? " selected" : ""}>${escapeHtml(choice)}</option>`,
-  ).join("");
-  return `<form class="hold" method="post" action="/holds">
+  const today = localYmd();
+  const minDate = addDaysYmd(today, 1);
+  const maxDate = addDaysYmd(today, HOLD_PICKUP_DAYS);
+  const later =
+    values.pickup_when === "later" ||
+    (/^\d{4}-\d{2}-\d{2}$/.test(values.pickup || "") && values.pickup !== "Today");
+  const when = later ? "later" : "today";
+  const dateValue =
+    later && /^\d{4}-\d{2}-\d{2}$/.test(values.pickup_date || values.pickup || "")
+      ? values.pickup_date || values.pickup
+      : minDate;
+  return `<form class="hold" method="post" action="/holds" id="hold-form">
       <h2>Hold this copy</h2>
       <input type="hidden" name="sku" value="${escapeHtml(book.sku)}" />
       <label class="field">Name
@@ -507,11 +517,41 @@ function holdForm(book, values = {}) {
       <label class="field">Email
         <input name="email" type="email" required maxlength="120" value="${escapeHtml(values.email || "")}" />
       </label>
-      <label class="field">Pickup
-        <select name="pickup">${options}</select>
-      </label>
+      <fieldset class="hold-pickup">
+        <legend>Pickup</legend>
+        <div class="choice-row" role="radiogroup" aria-label="Pickup day">
+          <label><input type="radio" name="pickup_when" value="today"${when === "today" ? " checked" : ""} /><span>Today</span></label>
+          <label><input type="radio" name="pickup_when" value="later"${when === "later" ? " checked" : ""} /><span>Later date</span></label>
+        </div>
+        <label class="field" id="hold-date-field"${when === "later" ? "" : " hidden"}>
+          Date
+          <input name="pickup_date" type="date" id="hold-pickup-date" min="${escapeHtml(minDate)}" max="${escapeHtml(maxDate)}" value="${escapeHtml(dateValue)}"${when === "later" ? " required" : ""} />
+        </label>
+      </fieldset>
       <button class="btn btn-ink" type="submit">Reserve this copy</button>
-    </form>`;
+    </form>
+    ${holdPickupScript()}`;
+}
+
+function holdPickupScript() {
+  return `<script>
+      (function () {
+        const form = document.getElementById("hold-form");
+        if (!form) return;
+        const dateField = document.getElementById("hold-date-field");
+        const dateInput = document.getElementById("hold-pickup-date");
+        function sync() {
+          const later = form.querySelector('input[name="pickup_when"][value="later"]').checked;
+          dateField.hidden = !later;
+          dateInput.required = later;
+          if (!later) dateInput.value = dateInput.min;
+        }
+        form.querySelectorAll('input[name="pickup_when"]').forEach((input) => {
+          input.addEventListener("change", sync);
+        });
+        sync();
+      })();
+    </script>`;
 }
 
 export function renderBook(book, { error = "", values = {}, related = [], action = "hold", cartCount = 0 } = {}) {
@@ -940,7 +980,7 @@ export function renderHoldConfirmation({ name, email, pickup, book, mailed, cart
         <p class="kicker">Order confirmed</p>
         <article class="receipt">
           <h1>Held for ${escapeHtml(name)}</h1>
-          <p class="blurb-lg">${escapeHtml(book.title)} is reserved for pickup ${escapeHtml(String(pickup).toLowerCase())}.</p>
+          <p class="blurb-lg">${escapeHtml(book.title)} is reserved for pickup ${escapeHtml(formatPickupPhrase(pickup))}.</p>
           <p>${escapeHtml(mailLine)}</p>
           <a class="btn btn-ink" href="${bookHref(book)}">Back to the book</a>
         </article>

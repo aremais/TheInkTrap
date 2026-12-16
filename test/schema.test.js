@@ -352,6 +352,9 @@ test("a hold reserves one book, and picking it up names a sale", () => {
         )
         .run(book.id),
     );
+    db.prepare(
+      "INSERT INTO holds (book_id, customer_name, email, pickup) VALUES (?, 'Bea Reader', 'bea@example.com', '2099-01-15')",
+    ).run(book.id);
     constraint(() => db.prepare("UPDATE holds SET status = 'Picked Up' WHERE id = ?").run(holdId));
     constraint(() => db.prepare("DELETE FROM books WHERE id = ?").run(book.id));
     db.prepare("UPDATE holds SET status = 'Ready', ready_at = datetime('now') WHERE id = ?").run(holdId);

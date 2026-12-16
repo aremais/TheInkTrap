@@ -35,6 +35,7 @@ test("migrations apply once and record the scaffold", () => {
         "010_receipts.sql",
         "011_holds.sql",
         "012_shop_orders.sql",
+        "013_hold_pickup_dates.sql",
       ],
     );
     const meta = db.prepare("SELECT value FROM app_meta WHERE key = 'app'").get();
