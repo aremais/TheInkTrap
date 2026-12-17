@@ -51,6 +51,10 @@ test("a cashier needs a manager password to override a sale line price", async (
     const cashier = await session(url, DEMO_STAFF[1]);
     const desk = await (await send(url, cashier, "/staff")).text();
     assert.match(desk, /Change price needs a manager password/);
+    assert.match(desk, /id="price-dialog"/);
+    assert.match(desk, /id="price-new"/);
+    assert.match(desk, /id="price-username"/);
+    assert.match(desk, /id="price-password"/);
     assert.match(desk, /data-price-edit/);
 
     const added = await json(url, cashier, "/api/sales/open/items", "POST", { sku: "IT-1001" });
