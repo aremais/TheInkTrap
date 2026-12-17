@@ -1,4 +1,5 @@
 import express from "express";
+import { verifyManagerPassword } from "./auth.js";
 import { toCents } from "./catalog.js";
 import { parseCardFields } from "./checkout.js";
 import { chargeTestCard } from "./payments.js";
@@ -111,6 +112,72 @@ export function createSalesRouter(db) {
       writeTotals(db, saleId);
       tx.commit();
       return res.status(200).json(saleDocument(db, saleId));
+    } catch (error) {
+      tx.rollback();
+      throw error;
+    }
+  });
+
+  router.patch("/open/items/:id", (req, res) => {
+    const body = req.body ?? {};
+    const lineId = Number(req.params.id);
+    if (!Number.isInteger(lineId) || lineId < 1) {
+      return res.status(404).json({ error: "That sale line is not on this register." });
+    }
+
+    const priceCents = toCents(body.price);
+    if (priceCents === null) {
+      return res.status(400).json({ error: "Enter a valid price." });
+    }
+
+    let managerId = null;
+    if (req.staff.role === "manager") {
+      managerId = req.staff.id;
+    } else {
+      const authorized = verifyManagerPassword(db, body.username, body.password);
+      if (!authorized.ok) {
+        return res.status(403).json({ error: authorized.error });
+      }
+      managerId = authorized.manager.id;
+    }
+
+    const tx = transaction(db);
+    try {
+      const saleId = openSaleId(db, req.staff.id);
+      if (!saleId) {
+        tx.rollback();
+        return res.status(404).json({ error: "That sale line is not on this register." });
+      }
+
+      const line = db
+        .prepare(
+          `
+          SELECT sale_items.id, sale_items.quantity
+          FROM sale_items
+          WHERE sale_items.id = ? AND sale_items.sale_id = ?
+        `,
+        )
+        .get(lineId, saleId);
+      if (!line) {
+        tx.rollback();
+        return res.status(404).json({ error: "That sale line is not on this register." });
+      }
+
+      db.prepare(
+        `
+        UPDATE sale_items
+        SET unit_price_cents = ?, line_total_cents = ?
+        WHERE id = ?
+      `,
+      ).run(priceCents, priceCents * line.quantity, line.id);
+
+      writeTotals(db, saleId);
+      tx.commit();
+      return res.status(200).json({
+        ...saleDocument(db, saleId),
+        message: "Price updated.",
+        price_override_by: managerId,
+      });
     } catch (error) {
       tx.rollback();
       throw error;

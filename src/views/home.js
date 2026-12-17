@@ -121,7 +121,7 @@ function saleScreen(staff) {
   if (!staff) return locked("Sale", "Lines, tax, and total.");
   return frame(
     "Sale",
-    `<p>Add a line by SKU or from Search. The cart shows each line, 6% tax, and the total.</p>
+    `<p>Add a line by SKU or from Search. The cart shows each line, 6% tax, and the total. Change price needs a manager password.</p>
      <form id="sku-form" class="tool-form">
        <div class="search-row">
          <label>SKU <input id="sale-sku" name="sku" placeholder="IT-1001" maxlength="40" /></label>
@@ -392,8 +392,10 @@ function laterFrames(staff) {
   return cashierFrames(staff);
 }
 
-function staffScript() {
+function staffScript(staff) {
   return `<script>
+      const staffRole = ${JSON.stringify(staff?.role || "")};
+      const isManager = staffRole === "manager";
       const form = document.getElementById("catalog-form");
       const listEl = document.getElementById("catalog-list");
       const msgEl = document.getElementById("catalog-msg");
@@ -507,9 +509,25 @@ function staffScript() {
           return;
         }
         saleLines.innerHTML = lines.map((line) =>
-          '<div class="book-row"><div><strong>' + esc(line.title) + "</strong><br/><small>" +
-          esc(line.sku) + " · Qty " + esc(line.quantity) + " · " + money(line.line_total_cents) +
-          "</small></div></div>"
+          '<div class="book-row" data-sale-line="' + esc(line.id) + '"><div><strong>' + esc(line.title) + "</strong><br/><small>" +
+          esc(line.sku) + " · Qty " + esc(line.quantity) + " · " + money(line.unit_price_cents) +
+          " each · " + money(line.line_total_cents) +
+          '</small></div><div class="book-actions"><button type="button" class="mini-btn" data-price-edit="' +
+          esc(line.id) + '" data-price="' + esc((Number(line.unit_price_cents) / 100).toFixed(2)) +
+          '">Change price</button></div></div>' +
+          '<form class="tool-form price-override" data-price-form="' + esc(line.id) + '" hidden>' +
+          '<div class="grid-2">' +
+          '<label>New price ($) <input name="price" inputmode="decimal" required value="' +
+          esc((Number(line.unit_price_cents) / 100).toFixed(2)) + '" /></label>' +
+          (isManager
+            ? ""
+            : '<label>Manager username <input name="username" autocomplete="username" maxlength="80" required /></label>' +
+              '<label>Manager password <input name="password" type="password" autocomplete="current-password" maxlength="200" required /></label>') +
+          '</div>' +
+          '<div class="search-row">' +
+          '<button type="submit">Save price</button>' +
+          '<button type="button" class="mini-btn" data-price-cancel="' + esc(line.id) + '">Cancel</button>' +
+          "</div></form>"
         ).join("") +
           '<p class="quiet">Subtotal ' + money(sale.subtotal_cents) +
           " · Tax " + esc(sale.tax_percent) + "% " + money(sale.tax_cents) +
@@ -590,6 +608,50 @@ function staffScript() {
         }
         addSku(sku, saleMsg);
         input.value = "";
+      });
+
+      saleLines.addEventListener("click", (event) => {
+        const edit = event.target.closest("[data-price-edit]");
+        if (edit) {
+          const form = saleLines.querySelector('[data-price-form="' + edit.dataset.priceEdit + '"]');
+          saleLines.querySelectorAll("[data-price-form]").forEach((panel) => {
+            panel.hidden = panel !== form;
+          });
+          if (form) {
+            form.hidden = false;
+            form.querySelector('[name="price"]').focus();
+          }
+          return;
+        }
+        const cancel = event.target.closest("[data-price-cancel]");
+        if (!cancel) return;
+        const form = saleLines.querySelector('[data-price-form="' + cancel.dataset.priceCancel + '"]');
+        if (form) form.hidden = true;
+      });
+
+      saleLines.addEventListener("submit", async (event) => {
+        const form = event.target.closest("[data-price-form]");
+        if (!form) return;
+        event.preventDefault();
+        const payload = {
+          price: form.querySelector('[name="price"]').value,
+        };
+        if (!isManager) {
+          payload.username = form.querySelector('[name="username"]').value;
+          payload.password = form.querySelector('[name="password"]').value;
+        }
+        const res = await fetch("/api/sales/open/items/" + form.dataset.priceForm, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          saleMsg.textContent = data.error || "Could not change that price.";
+          return;
+        }
+        saleMsg.textContent = data.message || "Price updated.";
+        renderSale(data);
       });
 
       const payChooser = document.getElementById("pay-chooser");
@@ -1285,7 +1347,7 @@ export function renderHome({ status, staff = null, error = "", username = "" }) 
         </div>
       </div>
     </main>
-    ${staff ? staffScript() : ""}
+    ${staff ? staffScript(staff) : ""}
   </body>
 </html>
 `;

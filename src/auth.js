@@ -94,6 +94,37 @@ export function requireManager(req, res, next) {
   });
 }
 
+/** Check a manager password without creating or replacing a session. */
+export function verifyManagerPassword(db, username, password) {
+  const name = String(username ?? "").trim();
+  const pass = String(password ?? "");
+  if (!name || !pass || name.length > 80 || pass.length > 200) {
+    verifyPassword(pass || "x", DUMMY_HASH);
+    return { ok: false, error: "Enter the manager username and password." };
+  }
+
+  const staff = db
+    .prepare(
+      `
+      SELECT id, name, username, role, password_hash
+      FROM staff
+      WHERE username = ?
+    `,
+    )
+    .get(name);
+
+  const hash = staff?.password_hash || DUMMY_HASH;
+  const accepted =
+    verifyPassword(pass, hash) && Boolean(staff?.password_hash) && staff?.role === "manager";
+  if (!accepted) {
+    return { ok: false, error: "That manager username or password is not correct." };
+  }
+  return {
+    ok: true,
+    manager: { id: staff.id, name: staff.name, username: staff.username, role: staff.role },
+  };
+}
+
 export function createAuthRouter(db) {
   const router = express.Router();
 

@@ -27,7 +27,7 @@ A purchase order on `/staff` names one of those suppliers and adds catalog title
 
 Receiving on `/staff` selects one of those orders and takes the quantity that arrived on each line. Confirm receipt adds those quantities to stock, flags a shortage when a line is still short of the order, flags an overage when a line is past the order, and sets the status to Partially Received or Received. A cancelled order cannot be received.
 
-Signed-in staff search the catalog from the Search frame. A match can be part of a title, an author, or an SKU, and each hit shows how many copies are on hand. Add, or a SKU typed on the sale, puts that copy on the staff member's open sale. The cart shows each line, 6 percent tax, and the total.
+Signed-in staff search the catalog from the Search frame. A match can be part of a title, an author, or an SKU, and each hit shows how many copies are on hand. Add, or a SKU typed on the sale, puts that copy on the staff member's open sale. The cart shows each line, 6 percent tax, and the total. Change price on a line needs a manager username and password; a manager already signed in can change it without re-entering credentials. The shelf price in the catalog is not rewritten.
 
 Cash records the amount tendered and the change due. Card uses the shop card below. Confirming the payment saves the sale, its lines, the stock drop, and a customer receipt together. A declined card leaves the sale open and leaves stock unchanged. A sale is refused when the copy is already out of stock.
 
