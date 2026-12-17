@@ -77,6 +77,8 @@ test("a copy on the shelf offers a hold, and the queue waits for staff", async (
 
     const signedOut = await (await fetch(`${url}/staff`)).text();
     assert.equal(signedOut.includes('id="pickup-list"'), false);
+    assert.equal(signedOut.includes('id="sale-sku"'), false);
+    assert.match(signedOut, /Sign in/);
   } finally {
     server.close();
     db.close();

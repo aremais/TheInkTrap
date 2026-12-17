@@ -109,6 +109,11 @@ test("home page and health check report a connected database", async () => {
     const staffHtml = await staff.text();
     assert.match(staffHtml, /Database connected/);
     assert.match(staffHtml, /Sign in/);
+    assert.doesNotMatch(staffHtml, /id="sale-sku"/);
+    assert.doesNotMatch(staffHtml, /id="catalog-form"/);
+    assert.doesNotMatch(staffHtml, /id="search-q"/);
+    assert.doesNotMatch(staffHtml, /id="pickup-list"/);
+    assert.match(staffHtml, /Staff sign-in only/);
 
     const health = await fetch(`http://127.0.0.1:${port}/health`);
     assert.equal(health.status, 200);

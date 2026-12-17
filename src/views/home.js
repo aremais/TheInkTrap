@@ -404,7 +404,7 @@ function managerFrames(staff) {
 }
 
 function laterFrames(staff) {
-  if (!staff) return managerFrames(staff);
+  if (!staff) return "";
   if (staff.role === "manager") return managerFrames(staff);
   return cashierFrames(staff);
 }
@@ -1332,7 +1332,7 @@ export function renderHome({ status, staff = null, error = "", username = "" }) 
     ? "Database unavailable. The app process is up, and the database file did not respond."
     : staff
       ? `${escapeHtml(staff.name)}. Signed in as ${escapeHtml(staff.username)}.`
-      : "Database connected. Sign in to open the desk.";
+      : "Database connected. Staff sign-in only.";
 
   const signFrame = !connected
     ? frame("Database", `<p>${escapeHtml(session)}</p>`, { live: true })
@@ -1359,11 +1359,9 @@ export function renderHome({ status, staff = null, error = "", username = "" }) 
         <h1><a href="/">The Ink Trap</a></h1>
         <p class="note"><a href="/">The shop</a> · The Desk</p>
       </header>
-      <div class="map">
+      <div class="map${staff ? "" : " map-signin"}">
         ${signFrame}
-        <div class="stack">
-          ${laterFrames(staff)}
-        </div>
+        ${staff ? `<div class="stack">${laterFrames(staff)}</div>` : ""}
       </div>
     </main>
     ${staff ? staffScript(staff) : ""}

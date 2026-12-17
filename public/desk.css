@@ -78,6 +78,11 @@ h1 a { text-decoration: none; }
   align-items: start;
 }
 
+.map-signin {
+  grid-template-columns: minmax(280px, 420px);
+  justify-content: center;
+}
+
 .stack {
   display: grid;
   grid-template-columns: 1fr 1fr;
